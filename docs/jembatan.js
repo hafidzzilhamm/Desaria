@@ -30,6 +30,8 @@
   addEventListener('error', gagal);
   addEventListener('contextmenu', (e) => { if (e.target === kanvas) e.preventDefault(); });
 
+  // Game tetap jalan walaupun pemutar bunyinya bermasalah
+  const aman = (f) => { try { f(); } catch (e) { console.warn('suara:', e); } };
   const ambil = [
     () => { try { return localStorage.getItem(KUNCI) || ''; } catch { return ''; } },
     () => window.bareng.keadaan(),
@@ -55,9 +57,9 @@
       buka(formNama);
       formNama.nama.focus();
     },
-    bunyi(ptr, len, nada, keras) { window.suara.bunyi(teks(ptr, len), nada, keras); },
-    suasana(air, malam, musik) { window.suara.suasana(air, malam, musik); },
-    atur_suara(n) { window.suara.atur(n); },
+    bunyi(ptr, len, nada, keras) { aman(() => window.suara.bunyi(teks(ptr, len), nada, keras)); },
+    suasana(air, malam, hujan, musik) { aman(() => window.suara.suasana(air, malam, hujan, musik)); },
+    atur_suara(n) { aman(() => window.suara.atur(n)); },
     bareng_buka() { window.bareng.buka(); },
     bareng_kabar(ptr, len) { window.bareng.kabar(teks(ptr, len)); },
   });

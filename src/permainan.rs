@@ -6,6 +6,7 @@ use crate::cerita::{self, Baris, Hadiah, Hal, Siapa, Tempat, Tugas, LANGKAH, PER
 use crate::dunia::{Dunia, Kerja, Minta, DAGANGAN, HASIL_PANEN, TANAMAN};
 use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
+use crate::hujan;
 use crate::kontrol::Kontrol;
 use crate::mancing::{Hasil, Nilai, Pancing, Tahap};
 use crate::pemain::Pemain;
@@ -187,7 +188,9 @@ impl Permainan {
         let malam = tampilan::terang_lampu(self.dunia.menit);
         let cerita = self.lukisan.is_some() || matches!(self.layar, Layar::Bab { .. } | Layar::Tidur { .. });
         let air = if self.lukisan.is_some() { 1.0 } else { self.kampung.dekat_air(self.tokoh.posisi) };
-        web::suasana(air, malam, if cerita || malam > 0.5 { 2 } else { 1 });
+        let di_judul = matches!(self.layar, Layar::Judul { .. } | Layar::BuatTokoh { ganti: false });
+        let hujan = if di_judul || self.lukisan.is_some() { 0.0 } else { self.dunia.lebat_hujan() };
+        web::suasana(air, malam, hujan, if cerita || malam > 0.5 { 2 } else { 1 });
     }
 
     fn ganti_suara(&mut self) {
@@ -557,6 +560,7 @@ impl Permainan {
         let kata = match ingat {
             Some(k) if kali.is_multiple_of(2) => k,
             Some(_) => self.warga[n].kata(kali / 2, self.dunia.bab()),
+            None if self.dunia.lebat_hujan() > 0.5 && kali.is_multiple_of(2) => warga::KATA_HUJAN[n],
             None => self.warga[n].kata(kali, self.dunia.bab()),
         };
         self.mulai_adegan(&[(Siapa::Warga(n), kata)], Lalu::Biasa);
@@ -607,9 +611,22 @@ impl Permainan {
         false
     }
 
+    /// Memajukan jam dan cuaca. True kalau sudah tengah malam.
+    fn jam_maju(&mut self, dt: f32) -> bool {
+        let cerah = self.dunia.lebat_hujan() == 0.0;
+        let larut = self.dunia.maju(dt);
+        if self.dunia.tersiram_hujan() {
+            self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
+        }
+        if cerah && self.dunia.lebat_hujan() > 0.0 {
+            self.pesan = Some(("Hujan turun, kebunmu tersiram sendiri".to_string(), 0.0));
+        }
+        larut
+    }
+
     fn maju_main(&mut self, dt: f32) {
         self.waktu_main += dt;
-        if self.dunia.maju(dt) {
+        if self.jam_maju(dt) {
             return self.mulai_tidur(true);
         }
         if self.kontrol.ketuk(tampilan::tombol_bakul()) || is_key_pressed(KeyCode::B) {
@@ -766,7 +783,7 @@ impl Permainan {
     }
 
     fn maju_mancing(&mut self, dt: f32) {
-        if self.dunia.maju(dt) {
+        if self.jam_maju(dt) {
             return self.mulai_tidur(true);
         }
         self.kamera.ikuti(self.tokoh.posisi, dt);
@@ -865,6 +882,9 @@ impl Permainan {
                 let badan = self.kamera.ke_layar(iso(p.posisi) - vec2(0.0, 28.0));
                 sinar(&self.cahaya, badan, 95.0 * self.kamera.zoom(), terang * 0.3);
             }
+        }
+        if !di_judul && self.dunia.lebat_hujan() > 0.0 {
+            hujan::gambar(&self.kamera, self.dunia.lebat_hujan());
         }
         self.gambar_ui(aksi);
     }
@@ -1088,6 +1108,7 @@ pub mod uji {
         static KINI: Cell<usize> = const { Cell::new(0) };
         static PENUHI: Cell<bool> = const { Cell::new(false) };
         static BULATAN: Cell<[f32; 3]> = const { Cell::new([0.0; 3]) };
+        static HUJAN: Cell<bool> = const { Cell::new(false) };
         static MENIT: Cell<Option<f32>> = const { Cell::new(None) };
     }
 
@@ -1095,6 +1116,9 @@ pub mod uji {
         if let Some((x, y)) = PINDAH.take() {
             p.tokoh.posisi = vec2(x, y);
             p.kamera.lompat(p.tokoh.posisi);
+        }
+        if HUJAN.take() {
+            p.dunia.hujan = (p.dunia.menit + 1.0, p.dunia.menit + 400.0);
         }
         if let Some(m) = MENIT.take() {
             p.dunia.menit = m;
@@ -1168,6 +1192,10 @@ pub mod uji {
     #[no_mangle]
     pub extern "C" fn uji_bulatan(n: u32) -> f32 {
         BULATAN.get()[n as usize]
+    }
+    #[no_mangle]
+    pub extern "C" fn uji_hujan() {
+        HUJAN.set(true);
     }
     #[no_mangle]
     pub extern "C" fn uji_kini() -> u32 {

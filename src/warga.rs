@@ -29,6 +29,14 @@ const fn o(dari: usize, sampai: usize, kata: &'static str) -> Obrolan {
     Obrolan { dari, sampai, kata }
 }
 
+/// Diucapkan saat hujan, urut sesuai nomor warga.
+pub const KATA_HUJAN: [&str; JUMLAH] = [
+    "Masuk sini dulu, {nama}. Kalau demam, siapa yang belanja di warung Acil?",
+    "Hujan begini iwak tetap lapar. Kai juga.",
+    "Enak ya, hari ini ikam kada perlu menyiram kebun.",
+    "Abahmu senang hujan. Katanya, itu upah gasan orang yang rajin menanam.",
+];
+
 impl Warga {
     pub fn ada(&self, menit: f32) -> bool {
         menit < self.pulang * 60.0

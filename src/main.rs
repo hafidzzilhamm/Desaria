@@ -4,6 +4,7 @@ mod cerita;
 mod dunia;
 mod efek;
 mod gambar;
+mod hujan;
 mod kontrol;
 mod mancing;
 mod pemain;

@@ -210,6 +210,17 @@ def jangkrik():
     return sambung(*[(0.075 * i, detik, k) for i, k in enumerate([0.5, 0.9, 1, 0.8])])
 
 
+def guntur():
+    """Gemuruh jauh: beberapa gelombang desis rendah yang bertumpuk."""
+    khusus = np.random.default_rng(3)  # acak sendiri supaya bunyi lain tidak ikut berubah
+    t = waktu(3.6)
+    y = np.zeros(len(t))
+    for mulai, laju, keras in [(0, 1.6, 1), (0.35, 2.4, 0.8), (0.9, 1.5, 0.7), (1.5, 1.8, 0.4)]:
+        u = np.clip(t - mulai, 0, None)
+        y += saring(khusus.uniform(-1, 1, len(t)), 45, 420) * np.clip(u * 7, 0, 1) * np.exp(-u * laju) * keras
+    return pudar(y, 0.05, 0.6)
+
+
 def kodok():
     t = waktu(0.22)
     y = np.sin(2 * np.pi * np.cumsum(np.linspace(190, 250, len(t))) / SR)
@@ -244,6 +255,7 @@ BUNYI = {
     'burung3': (burung([(.09 * i, .06, 4600 - 90 * i, 4000 - 60 * i) for i in range(7)]), 0.22),
     'jangkrik': (jangkrik(), 0.2),
     'kodok': (kodok(), 0.3),
+    'guntur': (guntur(), 0.6),
 }
 
 

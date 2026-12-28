@@ -20,7 +20,7 @@ mod asli {
         pub fn bareng_buka();
         pub fn bareng_kabar(teks: *const u8, panjang: usize);
         pub fn bunyi(nama: *const u8, panjang: usize, nada: f32, keras: f32);
-        pub fn suasana(air: f32, malam: f32, musik: u32);
+        pub fn suasana(air: f32, malam: f32, hujan: f32, musik: u32);
         pub fn atur_suara(pilihan: u32);
     }
 }
@@ -37,7 +37,7 @@ mod asli {
     pub unsafe fn bareng_buka() {}
     pub unsafe fn bareng_kabar(_: *const u8, _: usize) {}
     pub unsafe fn bunyi(_: *const u8, _: usize, _: f32, _: f32) {}
-    pub unsafe fn suasana(_: f32, _: f32, _: u32) {}
+    pub unsafe fn suasana(_: f32, _: f32, _: f32, _: u32) {}
     pub unsafe fn atur_suara(_: u32) {}
 }
 
@@ -59,9 +59,9 @@ pub fn bareng_kabar(teks: &str) {
 pub fn bunyi(nama: &str, nada: f32, keras: f32) {
     unsafe { asli::bunyi(nama.as_ptr(), nama.len(), nada, keras) }
 }
-/// `air` dan `malam` 0 sampai 1. `musik` 1 = kampung, 2 = malam dan cerita.
-pub fn suasana(air: f32, malam: f32, musik: u32) {
-    unsafe { asli::suasana(air, malam, musik) }
+/// `air`, `malam`, dan `hujan` 0 sampai 1. `musik` 1 = kampung, 2 = malam dan cerita.
+pub fn suasana(air: f32, malam: f32, hujan: f32, musik: u32) {
+    unsafe { asli::suasana(air, malam, hujan, musik) }
 }
 /// 0 = semua bunyi, 1 = tanpa musik, 2 = senyap.
 pub fn atur_suara(pilihan: u32) {

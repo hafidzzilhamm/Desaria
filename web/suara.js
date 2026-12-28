@@ -4,13 +4,13 @@
   const KUNCI = 'desaria-suara';
   const BUNYI = ['langkah', 'papan', 'klik', 'huruf', 'lempar', 'colek', 'gigit', 'petik', 'meleset', 'dapat', 'lepas', 'tanam',
     'siram', 'panen', 'koin', 'palu', 'gong', 'tidur', 'sapa'];
-  const ALAM = ['burung1', 'burung2', 'burung3', 'jangkrik', 'kodok'];
+  const ALAM = ['burung1', 'burung2', 'burung3', 'jangkrik', 'kodok', 'guntur'];
   const LAGU = [null, 'kampung', 'malam'];
-  let ctx, utama, jalurMusik, air, pilihan = 0;
+  let ctx, utama, jalurMusik, air, hujan, pilihan = 0;
   try { pilihan = Number(localStorage.getItem(KUNCI)) || 0; } catch {}
-  let suasana = { air: 0, malam: 0, musik: 0 };
+  let suasana = { air: 0, malam: 0, hujan: 0, musik: 0 };
   let lagu = null; // { nomor, sumber, keras }
-  let jedaLagu = 0, jedaAlam = 0;
+  let jedaLagu = 0, jedaAlam = 0, jedaGuntur = 0;
   const rekaman = {};
 
   const muat = (berkas) => fetch('suara/' + berkas).then((r) => { if (!r.ok) throw r.status; return r.arrayBuffer(); })
@@ -42,6 +42,15 @@
     ombak.connect(dalam).connect(saring.frequency); ombak.start();
     air = jalur(0, utama);
     s.connect(saring).connect(air); s.start();
+
+    // Hujan: desis yang lebih tajam, ditambah tik-tik tetesnya
+    const bh = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), h = bh.getChannelData(0);
+    for (let i = 0; i < h.length; i++) h[i] = (Math.random() * 2 - 1) * (Math.random() < 0.004 ? 1 : 0.22);
+    const sh = ctx.createBufferSource(); sh.buffer = bh; sh.loop = true;
+    const tinggi = ctx.createBiquadFilter(), rendah = ctx.createBiquadFilter();
+    tinggi.type = 'highpass'; tinggi.frequency.value = 500; rendah.type = 'lowpass'; rendah.frequency.value = 5200;
+    hujan = jalur(0, utama);
+    sh.connect(tinggi).connect(rendah).connect(hujan); sh.start();
   }
 
   function putar(nama, nada = 1, keras = 1, geser = 0) {
@@ -87,6 +96,15 @@
   }
 
   function aturAlam() {
+    if (suasana.hujan > 0.5) { // burung dan jangkrik berteduh, sesekali guntur di kejauhan
+      if (!jedaGuntur) jedaGuntur = ctx.currentTime + 4 + Math.random() * 6;
+      if (ctx.currentTime > jedaGuntur) {
+        putar('guntur', 0.8 + Math.random() * 0.35, 0.35 + Math.random() * 0.35, Math.random() * 1.2 - 0.6);
+        jedaGuntur = ctx.currentTime + 14 + Math.random() * 18;
+      }
+      return;
+    }
+    jedaGuntur = 0;
     if (ctx.currentTime < jedaAlam) return;
     const acak = Math.random(), geser = Math.random() * 1.6 - 0.8;
     if (suasana.malam > 0.5) {
@@ -106,10 +124,11 @@
   window.suara = {
     pilihan: () => pilihan,
     bunyi: putar,
-    suasana(dekatAir, malam, musik) {
-      suasana = { air: dekatAir, malam, musik };
+    suasana(dekatAir, malam, lebat, musik) {
+      suasana = { air: dekatAir, malam, hujan: lebat, musik };
       if (!ctx || ctx.state !== 'running') return;
       air.gain.setTargetAtTime(dekatAir * dekatAir * 0.32, ctx.currentTime, 0.6);
+      hujan.gain.setTargetAtTime(lebat * 0.5, ctx.currentTime, 0.8);
       aturLagu();
       aturAlam();
     },

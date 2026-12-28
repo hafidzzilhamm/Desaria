@@ -6,11 +6,13 @@ use crate::barang::{
 };
 use crate::cerita::{Hadiah, Hal, Isi as Butuh, Tugas, BAB, LANGKAH, PERMINTAAN, UTANG};
 use crate::warga::{self, DARMAN};
+use macroquad::rand;
 use nanoserde::{DeJson, SerJson};
 
 pub const BANGUN: f32 = 6.0 * 60.0;
 const TENGAH_MALAM: f32 = 24.0 * 60.0;
 const DETIK_SEHARI: f32 = 5.0 * 60.0; // lama satu hari di dunia nyata
+const PELUANG_HUJAN: f32 = 0.35;
 const ENERGI_KETIDURAN: f32 = 60.0;
 pub const HASIL_PANEN: u32 = 3;
 pub const JUMLAH_PETAK: usize = 18;
@@ -124,6 +126,8 @@ pub struct Dunia {
     pub rumah: usize, // berapa PERBAIKAN yang sudah jadi
     #[nserde(default)]
     pub hari_tamat: u32,
+    #[nserde(default)]
+    pub hujan: (f32, f32), // menit mulai dan selesai hari ini, 0 kalau cerah
 }
 
 impl Dunia {
@@ -143,6 +147,7 @@ impl Dunia {
             permintaan: Vec::new(),
             rumah: 0,
             hari_tamat: 0,
+            hujan: (0.0, 0.0),
         }
         .rapikan();
         d.tambah(BibitCabai, 6);
@@ -236,11 +241,32 @@ impl Dunia {
         self.menit >= TENGAH_MALAM
     }
 
+    /// 0 = cerah, 1 = hujan lebat. Datang dan redanya pelan-pelan.
+    pub fn lebat_hujan(&self) -> f32 {
+        const PELAN: f32 = 25.0; // menit di dalam game
+        let (mulai, selesai) = self.hujan;
+        ((self.menit - mulai).min(selesai - self.menit) / PELAN).clamp(0.0, 1.0)
+    }
+
+    /// Hujan menyiram semua tanaman. True kalau ada yang baru tersiram.
+    pub fn tersiram_hujan(&mut self) -> bool {
+        if self.lebat_hujan() < 0.5 {
+            return false;
+        }
+        let kering = self.petak.iter_mut().filter(|p| p.isi.is_some() && !p.basah);
+        kering.map(|p| p.basah = true).count() > 0
+    }
+
     /// Ganti hari. Tanaman yang disiram bertambah umur.
     pub fn tidur(&mut self, ketiduran: bool) {
         self.hari += 1;
         self.menit = BANGUN;
         self.energi = if ketiduran { ENERGI_KETIDURAN } else { self.energi_penuh() };
+        self.hujan = (0.0, 0.0);
+        if rand::gen_range(0.0, 1.0) < PELUANG_HUJAN {
+            let mulai = rand::gen_range(6.5, 20.0) * 60.0;
+            self.hujan = (mulai, (mulai + rand::gen_range(2.5, 6.0) * 60.0).min(TENGAH_MALAM));
+        }
         self.catat(Hal::Tidur);
         for p in &mut self.petak {
             if let (Some((_, umur)), true) = (&mut p.isi, p.basah) {
@@ -608,5 +634,33 @@ mod tes {
         assert!(d.maju(0.2 * 60.0));
         d.tidur(true);
         assert_eq!((d.hari, d.menit, d.energi), (2, BANGUN, 60.0));
+    }
+
+    #[test]
+    fn hujan_kadang_turun_dan_menyiram_kebun() {
+        let mut d = Dunia::baru();
+        assert_eq!(d.lebat_hujan(), 0.0);
+        let mut kali = 0;
+        for _ in 0..2000 {
+            d.tidur(false);
+            let (mulai, selesai) = d.hujan;
+            if selesai > 0.0 {
+                kali += 1;
+                assert!(mulai > BANGUN && selesai <= TENGAH_MALAM && selesai - mulai >= 120.0);
+            }
+        }
+        assert!((500..900).contains(&kali), "hujan {kali} dari 2000 hari");
+
+        let mut d = Dunia::baru();
+        d.kerjakan(0, Kerja::Tanam).unwrap();
+        d.hujan = (600.0, 800.0);
+        d.menit = 599.0;
+        assert!(!d.tersiram_hujan() && d.kerja_di(0) == Some(Kerja::Siram));
+        d.menit = 700.0;
+        assert_eq!(d.lebat_hujan(), 1.0);
+        assert!(d.tersiram_hujan() && !d.tersiram_hujan());
+        assert!(d.kerja_di(0).is_none());
+        d.menit = 801.0;
+        assert_eq!(d.lebat_hujan(), 0.0);
     }
 }
