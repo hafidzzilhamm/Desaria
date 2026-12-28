@@ -105,6 +105,21 @@ impl Pemain {
         crate::peta::iso(self.posisi) + vec2(if self.hadap_kanan { 10.0 } else { -10.0 }, -22.0)
     }
 
+    /// Dari pinggang ke atas, untuk orang yang duduk di jukung pada lukisan.
+    pub fn gambar_separuh(&self, lembar: &Texture2D, pinggang: Vec2, z: f32) {
+        const TINGGI: f32 = 56.0; // dari puncak pose sampai pinggang
+        for (nomor, warna) in self.lapisan {
+            let asal = vec2((nomor / BARIS * 6) as f32, (nomor % BARIS) as f32) * SEL * SKALA_LEMBAR;
+            let param = DrawTextureParams {
+                dest_size: Some(vec2(SEL.x, TINGGI) * z),
+                source: Some(Rect::new(asal.x, asal.y, SEL.x * SKALA_LEMBAR, TINGGI * SKALA_LEMBAR)),
+                flip_x: self.hadap_kanan,
+                ..Default::default()
+            };
+            draw_texture_ex(lembar, pinggang.x - KAKI.x * z, pinggang.y - TINGGI * z, warna, param);
+        }
+    }
+
     pub fn gambar(&self, lembar: &Texture2D, kaki: Vec2, z: f32) {
         let langkah = self.jarak * 3.4;
         let pose = if self.jalan { [1.0, 0.0, 2.0, 0.0][langkah as usize % 4] } else { 0.0 };

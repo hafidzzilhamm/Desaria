@@ -1,15 +1,32 @@
-//! Warga kampung: tempat berdiri, tampilan, dan obrolannya.
+//! Warga kampung: tempat berdiri, tampilan, dan obrolan sehari-harinya.
+//! Obrolan yang menggerakkan cerita ada di `cerita.rs`.
 
 use crate::pemain::Pemain;
 use crate::rupa::Lapisan;
 use macroquad::prelude::*;
 
+pub const IMAH: usize = 0;
+pub const USUP: usize = 1;
+pub const GALUH: usize = 2;
+pub const DARMAN: usize = 3;
+pub const JUMLAH: usize = 4;
+pub const JAM_WARUNG_TUTUP: f32 = 21.0;
+
 pub struct Warga {
     pub nama: &'static str,
     pub sosok: Pemain,
     pulang: f32, // jam masuk rumah
-    /// Obrolan pertama untuk perkenalan, sisanya bergantian.
-    obrolan: &'static [&'static [&'static str]],
+    obrolan: &'static [Obrolan],
+}
+
+/// Dipakai kalau babnya di antara `dari` dan `sampai`.
+struct Obrolan {
+    dari: usize,
+    sampai: usize,
+    kata: &'static str,
+}
+const fn o(dari: usize, sampai: usize, kata: &'static str) -> Obrolan {
+    Obrolan { dari, sampai, kata }
 }
 
 impl Warga {
@@ -17,88 +34,85 @@ impl Warga {
         menit < self.pulang * 60.0
     }
 
-    pub fn kata(&self, sudah_berapa_kali: u32, nama: &str) -> Vec<String> {
-        let n = sudah_berapa_kali as usize;
-        let pilih = if n == 0 { 0 } else { 1 + (n - 1) % (self.obrolan.len() - 1) };
-        self.obrolan[pilih].iter().map(|k| k.replace("{nama}", nama)).collect()
+    /// Obrolan ringan, bergantian sesuai berapa kali sudah bicara. `bab` 6 = sudah tamat.
+    pub fn kata(&self, berapa_kali: u32, bab: usize) -> &'static str {
+        let cocok: Vec<&Obrolan> = self.obrolan.iter().filter(|o| (o.dari..=o.sampai).contains(&bab)).collect();
+        cocok[berapa_kali as usize % cocok.len()].kata
     }
 }
 
-pub const JAM_WARUNG_TUTUP: f32 = 21.0;
-
 pub fn semua() -> Vec<Warga> {
-    let warga = |nama, (x, y): (f32, f32), kanan: bool, pulang, lapisan: Lapisan, obrolan| {
-        let mut sosok = Pemain::baru(vec2(x, y), lapisan);
-        sosok.atur_arah(kanan, false);
-        Warga { nama, sosok, pulang, obrolan }
+    let warga = |nama, (x, y): (f32, f32), pulang, lapisan: Lapisan, obrolan| {
+        Warga { nama, sosok: Pemain::baru(vec2(x, y), lapisan), pulang, obrolan }
     };
     let c = Color::from_hex;
     vec![
         warga(
             "Acil Imah",
             (19.6, 17.25),
-            false,
             JAM_WARUNG_TUTUP,
             [(1, WHITE), (8, c(0xCF6A42)), (16, c(0xEDB24A))],
-            &[
+            const {
                 &[
-                    "Astaga, {nama}! Sudah besar ikam sekarang. Acil hampir tidak kenal.",
-                    "Abahmu dulu tiap pagi ngopi di sini. Sepi warung ini sejak beliau tiada.",
-                    "Kalau perlu bibit atau mau jual iwak, ke meja depan saja.",
-                ],
-                &["Pisang goreng baru diangkat. Makan dulu, jangan kerja dengan perut kosong."],
-                &["Haji Darman tadi lewat, mukanya kusut. Jangan bilang Acil yang cerita, nah."],
-                &["Cabai lagi dicari orang. Tanam yang rajin, {nama}."],
-            ],
+                o(0, 6, "Pisang goreng baru diangkat. Makan dulu, jangan kerja dengan perut kosong."),
+                o(0, 2, "Kalau perlu bibit atau handak menjual iwak, ke meja depan saja."),
+                o(0, 1, "Abahmu dulu tiap pagi ngopi di sini. Duduknya selalu di pojok, membelakangi jalan."),
+                o(2, 3, "Haji Darman tadi lewat, mukanya kusut. Jangan bilang Acil yang cerita, nah."),
+                o(1, 4, "Cabai lagi dicari orang. Tanam yang rajin, {nama}."),
+                o(4, 4, "Ikam makin mirip abahmu. Kerjanya rajin, minta tolongnya kada."),
+                o(5, 6, "Haji Darman sekarang ngopi di sini tiap pagi. Duduknya di pojok yang sama."),
+                o(6, 6, "Harga pisang goreng tetap. Acil orangnya memegang janji."),
+                ]
+            },
         ),
         warga(
             "Kai Usup",
             (25.1, 23.65),
-            false,
             99.0,
             [(2, WHITE), (4, c(0x93AD58)), (17, c(0x5A4A44))],
-            &[
+            const {
                 &[
-                    "Oh, ikam anaknya. Caramu memegang joran sama persis dengan abahmu.",
-                    "Tahan senarnya, tapi rasakan. Kalau iwaknya berontak, lapas satumat. Jangan diadu kuat.",
-                ],
-                &["Baung itu keluarnya malam. Siang hari paling-paling dapat seluang."],
-                &["Makin tegang senarnya, makin cepat iwaknya terangkat. Makin gampang putus juga."],
-                &["Patin besar pernah menarik Kai sampai tercebur. Umur enam puluh, malu sekali."],
-            ],
+                o(0, 6, "Baung itu keluarnya malam. Siang hari paling-paling dapat seluang."),
+                o(0, 6, "Makin tegang senarnya, makin cepat iwaknya terangkat. Makin gampang putus juga."),
+                o(1, 6, "Patin besar pernah menarik Kai sampai tercebur. Umur enam puluh, malu sekali."),
+                o(2, 2, "Jukung itu seperti orang. Bocornya sedikit, didiamkan, lama-lama tenggelam."),
+                o(3, 4, "Kai ini kebanyakan tahu rahasia orang. Iwak saja yang kada mau bilang apa-apa ke Kai."),
+                o(5, 6, "Darman tadi ke sini. Bawa mangga. Katanya upah menambal jukung, telat empat puluh tahun."),
+                ]
+            },
         ),
         warga(
             "Galuh",
             (15.95, 20.9),
-            false,
             21.0,
             [(1, WHITE), (6, c(0x5E9A92)), (14, c(0x453634))],
-            &[
+            const {
                 &[
-                    "{nama}! Bulik jua ikam akhirnya.",
-                    "Titian ini masih sama, kan? Dulu ikam jatuh dari sini, menangis sampai magrib.",
-                    "Aku sekarang jualan di pasar terapung tiap subuh. Nanti kalau jukung abahmu sudah beres, ikut ya.",
-                ],
-                &["Jukung abahmu itu yang di sebelahku ini. Bocornya di haluan."],
-                &["Hasil kebunmu bagus. Kalau banyak, jual ke Acil sebelum layu."],
-                &["Subuh di pasar terapung dulu ramai sekali. Sekarang jukungnya tinggal sedikit."],
-            ],
+                o(0, 6, "Hasil kebunmu bagus. Kalau banyak, jual sebelum layu."),
+                o(0, 1, "Ikam {nama}, kan? Nanti kita bapander, aku lagi menghitung kembalian."),
+                o(1, 4, "Subuh di pasar terapung dulu ramai sekali. Sekarang jukungnya tinggal sedikit."),
+                o(3, 6, "Dua Saudara kelihatan gagah sekarang. Jukungku jadi minder."),
+                o(4, 4, "Kalau capek, duduk saja di titian. Aku kada akan mendorong. Mungkin."),
+                o(6, 6, "Pasar terapung buka jam enam sampai jam sembilan. Haji Darman sudah punya pelanggan tetap, coba."),
+                ]
+            },
         ),
         warga(
             "Haji Darman",
             (22.3, 8.6),
-            false,
             21.0,
             [(3, WHITE), (7, c(0xF7EEDB)), (17, c(0xF7EEDB))],
-            &[
+            const {
                 &[
-                    "Assalamualaikum, {nama}. Aku Darman. Aku dan abahmu berteman sejak kecil.",
-                    "Beliau punya utang padaku. Rumah itu jaminannya.",
-                    "Tapi hari ini bukan waktunya bicara uang. Istirahatlah dulu.",
-                ],
-                &["Rumah ini peninggalan kakekku. Kayu ulin semua, sudah lebih seratus tahun."],
-                &["Kebunmu mulai hidup lagi. Abahmu pasti senang."],
-            ],
+                o(0, 1, "Ada perlu apa? Kalau kada ada, aku sibuk."),
+                o(1, 3, "Rumah ini peninggalan kakekku. Kayu ulin semua, sudah lebih seratus tahun."),
+                o(2, 3, "Kebunmu mulai hidup lagi. Kelihatan dari sini."),
+                o(4, 4, "Aku masih membaca buku itu. Baru sampai tahun ketiga."),
+                o(4, 4, "Makan yang benar, Nak. Uang bisa dicari, badan kada ada gantinya."),
+                o(5, 6, "Orang bank kemarin datang lagi. Kusuguhi kopi. Suratnya sudah di lemariku, rumah ini kada ke mana-mana."),
+                o(5, 6, "Mengayuhmu masih miring ke kiri. Jangan diperbaiki."),
+                ]
+            },
         ),
     ]
 }

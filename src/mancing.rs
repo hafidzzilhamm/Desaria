@@ -34,11 +34,12 @@ pub struct Pancing {
     pub ikan: &'static Ikan,
     pub tahap: Tahap,
     tunggu: f32,
+    lentur: f32, // pengali tegangan, lebih kecil = joran lebih sabar
 }
 
 impl Pancing {
-    pub fn lempar(ikan: &'static Ikan, tunggu: f32) -> Self {
-        Self { ikan, tahap: Tahap::Lempar(0.0), tunggu }
+    pub fn lempar(ikan: &'static Ikan, tunggu: f32, joran_kuning: bool) -> Self {
+        Self { ikan, tahap: Tahap::Lempar(0.0), tunggu, lentur: if joran_kuning { 0.8 } else { 1.0 } }
     }
 
     /// `tekan` = baru ditekan, `tahan` = sedang ditahan, `acak` antara 0 dan 1.
@@ -77,14 +78,14 @@ impl Pancing {
                     return Some(Hasil::TerlaluLambat);
                 }
             }
-            Tahap::Tarik(t) => return t.maju(dt, tahan, acak, self.ikan.kuat),
+            Tahap::Tarik(t) => return t.maju(dt, tahan, acak, self.ikan.kuat, self.lentur),
         }
         None
     }
 }
 
 impl Tarikan {
-    fn maju(&mut self, dt: f32, tahan: bool, acak: f32, kuat: f32) -> Option<Hasil> {
+    fn maju(&mut self, dt: f32, tahan: bool, acak: f32, kuat: f32, lentur: f32) -> Option<Hasil> {
         self.ganti -= dt;
         if self.ganti <= 0.0 {
             self.berontak = !self.berontak && kuat > 0.0;
@@ -95,8 +96,8 @@ impl Tarikan {
             };
         }
         let laju_tegang = match (tahan, self.berontak) {
-            (true, false) => 0.5 + kuat * 0.2,
-            (true, true) => 0.75 + kuat * 1.0,
+            (true, false) => (0.5 + kuat * 0.2) * lentur,
+            (true, true) => (0.75 + kuat * 1.0) * lentur,
             (false, false) => -0.7,
             (false, true) => -0.25,
         };
@@ -129,7 +130,7 @@ mod tes {
     /// Memainkan satu tangkapan. `cara` menentukan kapan pemain menahan,
     /// `telat` waktu reaksinya dalam gambar (60 per detik).
     fn mainkan(ikan: &'static Ikan, benih: u32, telat: usize, cara: impl Fn(f32, bool) -> bool) -> (Hasil, f32) {
-        let mut p = Pancing::lempar(ikan, 1.0);
+        let mut p = Pancing::lempar(ikan, 1.0, false);
         let (mut b, mut lama) = (benih, 0.0);
         let mut ingatan = std::collections::VecDeque::new();
         loop {
@@ -185,7 +186,7 @@ mod tes {
     #[test]
     fn dibiarkan_ikan_lepas_dan_sentak_harus_tepat() {
         assert_eq!(mainkan(&IKAN[3], 1, 0, |_, _| false).0, Hasil::Lepas);
-        let mut p = Pancing::lempar(&IKAN[0], 1.0);
+        let mut p = Pancing::lempar(&IKAN[0], 1.0, false);
         p.maju(0.5, false, false, 0.0);
         assert_eq!(p.maju(0.1, true, true, 0.0), Some(Hasil::TerlaluCepat));
     }

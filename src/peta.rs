@@ -50,6 +50,7 @@ impl Kamera {
 }
 
 struct Benda {
+    nama: &'static str,
     gambar: Option<Potongan>, // None untuk petak yang belum ditanami
     petak: Option<usize>,
     posisi: Vec2,
@@ -102,6 +103,7 @@ impl Kampung {
                     letak_petak.len() - 1
                 });
                 Benda {
+                    nama,
                     gambar: petak.is_none().then(|| atlas.cari(nama)),
                     petak,
                     posisi,
@@ -158,6 +160,23 @@ impl Kampung {
                 b.gambar = petak[n].gambar().map(|nama| atlas.cari(nama));
             }
         }
+    }
+
+    /// Menyamakan rumah dan jukung Abah dengan perbaikannya.
+    pub fn atur_bangunan(&mut self, rumah: usize, jukung_baik: bool, atlas: &Atlas) {
+        for b in &mut self.benda {
+            let kini = match b.nama {
+                "rumahAyah" => ["rumahAyah", "rumahAyah1", "rumahAyah2", "rumahAyah3"][rumah],
+                "jukungAyah" if jukung_baik => "jukungBaru",
+                "jukungAyah" => "jukungAyah",
+                _ => continue,
+            };
+            b.gambar = Some(atlas.cari(kini));
+        }
+    }
+
+    pub fn tengah_kebun(&self) -> Vec2 {
+        self.letak_petak.iter().sum::<Vec2>() / self.letak_petak.len() as f32
     }
 
     /// Petak kebun terdekat dari titik di depan tokoh.

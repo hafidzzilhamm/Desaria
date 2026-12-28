@@ -3,7 +3,7 @@ warung 17 14.8 0 0 3 2.75
 rumahKai 22.6 13.4 0 0 3 3.6
 rumahKuning 6.3 3.6 0 0 4 3.6
 bubunganTinggi 17.5 2.4 0 0 7 5.4
-jukung 15.6 23.2 -0.42 -1.7 0.42 1.7
+jukungAyah 15.6 23.2 -0.42 -1.7 0.42 1.7
 jukungDagang 13.1 23 -0.42 -1.7 0.42 1.7
 jukung 26.1 22.9 -0.42 -1.7 0.42 1.7
 jemuran 10.8 6.4 0 -0.1 2.6 0.1

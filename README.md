@@ -8,6 +8,10 @@ Dibuat dengan Rust, [Macroquad](https://macroquad.rs), dan WebAssembly.
 
 ## Yang sudah ada
 
+- Cerita utama: prolog, lima bab, dan epilog. Pulang ke kampung untuk melunasi utang Abah ke bekas sahabatnya
+- Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
+- Rumah Abah bisa diperbaiki tiga tahap. Tiap tahap menambah energi
+- Pasar terapung yang buka tiap pagi setelah cerita tamat
 - Kampung tepi sungai: rumah keluarga, warung, rumah Bubungan Tinggi, titian, jukung, kebun
 - Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
 - Memancing enam jenis ikan sungai, beda peluang siang dan malam
@@ -18,8 +22,6 @@ Dibuat dengan Rust, [Macroquad](https://macroquad.rs), dan WebAssembly.
 - Permainan tersimpan otomatis di browser
 - Main bareng sampai 8 orang lewat kode kampung
 
-Cerita utama, side quest, dan perbaikan rumah masih dikerjakan.
-
 ## Menjalankan
 
 ```sh
@@ -28,9 +30,9 @@ rustup target add wasm32-unknown-unknown
 python3 -m http.server -d docs
 ```
 
-Lalu buka `http://localhost:8000`. `cargo test` memeriksa aturan kebun, warung, simpanan, tingkat kesulitan memancing, dan apakah semua tempat penting bisa dicapai.
+Lalu buka `http://localhost:8000`. `cargo test` memeriksa aturan kebun, warung, simpanan, cerita bisa ditamatkan, tingkat kesulitan memancing, dan apakah semua tempat penting bisa dicapai.
 
-Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul, `M` main bareng, `T` menyapa.
+Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul, `C` catatan, `M` main bareng, `T` menyapa.
 
 ## Cara kerja main bareng
 
@@ -40,8 +42,8 @@ Tidak ada server game. Pemain saling tersambung langsung lewat WebRTC, dan yang 
 
 | Folder | Isi |
 |---|---|
-| `src/` | Kode game |
-| `seni/` | Pembuat gambar. `peta.js` mengatur letak semua benda, `logo/` berisi logo SVG |
+| `src/` | Kode game. Naskah cerita dan permintaan warga ada di `cerita.rs` |
+| `seni/` | Pembuat gambar. `peta.js` mengatur letak semua benda, `lukisan.js` berisi lukisan cerita, `logo/` berisi logo SVG |
 | `aset/` | Hasil dari `node seni/bangun.js` (butuh Playwright, Python, dan Pillow) |
 | `web/` | Halaman HTML |
 | `docs/` | Hasil akhir untuk GitHub Pages |

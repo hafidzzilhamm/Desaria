@@ -62,6 +62,15 @@ const baju = {
   },
 };
 
+// Sasirangan: garis naga balimbur dan titik jumputan
+baju.sasirangan = (p, b) => {
+  const t = POSE[p].t, pola = '#7E7368', isi = '#FFFFFF';
+  return lenganPanjang(9.2, -t, TEDUH) + tubuh(b, 'panjang', 'tegak')
+    + [-6.4, 0.2, 6.6].map((x) => garis(`M${x},-35q-3,3 0,6t0,6t0,6t0,5.4`, pola, 2.6) + garis(`M${x},-35q-3,3 0,6t0,6t0,6t0,5.4`, isi, 1)).join('')
+    + [[-3.2, -31], [-3.2, -24], [-3.2, -17], [3.4, -29], [3.4, -22], [3.4, -15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" fill="${pola}"/>`).join('')
+    + garis('M-10.6,-13.4q10.6,3 21.2,0', pola, 2) + lenganPanjang(-9.2, t, PUTIH) + garis(`M${-12.6 - t * 2},-28.4q3,1.4 6,.6M${-12.8 - t * 3},-24.6q3,1.4 6.4,.6`, pola, 1.6);
+};
+
 // ---- Rambut ----
 const batokBelakang = (bawah) => g(`M-12.6,-49C-14.5,-62 -7,-68.6 1,-68C10,-67.6 14.6,-60 12.4,-49${bawah}Z`, HELAI) + g('M8,-65C14,-59 13.4,-51 11.6,-47L8,-48.4C10.4,-54 10,-60 8,-65Z', HELAI2, 0);
 const poniSamping = 'M-12.4,-49C-15,-62 -8,-69 1,-68.6C11,-68.2 15,-60 12.6,-49L9.6,-47L9.4,-54C4,-55 -1,-58 -3,-61C-5,-57 -8.6,-54.6 -10.6,-53.6L-10.8,-48Z';
@@ -86,7 +95,7 @@ const rambut = {
 // Urutan ini dipakai src/rupa.rs sebagai nomor lapisan
 const LAPISAN = [badan('cowok'), badan('cewek'), badan('kakek'), badan('bapak'),
   baju.kaus, baju.garis, baju.kemeja, baju.koko, baju.kurung,
-  rambut.pendek, rambut.belah, rambut.ikal, rambut.cepak, rambut.bob, rambut.kuncir, rambut.panjang, rambut.kerudung, rambut.peci];
+  rambut.pendek, rambut.belah, rambut.ikal, rambut.cepak, rambut.bob, rambut.kuncir, rambut.panjang, rambut.kerudung, rambut.peci, baju.sasirangan];
 const BARIS = 9;
 // Kolom = pose 0-2 depan lalu 0-2 belakang. Tiap 9 lapisan pindah ke blok kolom berikutnya.
 function lembar() {
@@ -97,10 +106,12 @@ function lembar() {
 }
 // Contoh jadi untuk pratinjau
 const kali = (s, c) => s.replaceAll(PUTIH, c).replaceAll(HELAI, c).replaceAll(TEDUH, c).replaceAll(HELAI2, c);
+// Badan dari pinggang ke atas, untuk orang yang duduk di jukung
+const separuh = (a, b, c, w1, w2) => `<svg x="-24" y="-76" width="48" height="56" viewBox="0 0 48 56" overflow="hidden"><g transform="translate(${CX},${CY})">${LAPISAN[a](0, false)}${kali(LAPISAN[b](0, false), w1)}${kali(LAPISAN[c](0, false), w2)}</g></svg>`;
 function contoh() {
-  const k = new Kanvas(), o = [[0, 4, 9], [0, 6, 10], [0, 7, 11], [0, 5, 12], [1, 4, 13], [1, 6, 14], [1, 8, 15], [1, 8, 16], [2, 4, 17], [3, 7, 17]];
-  k.b = [0, 0, L * 10, T * 3];
-  o.forEach(([a, b, c], i) => [[0, false], [1, false], [1, true]].forEach(([p, blk], j) => k.mentah(`<g transform="translate(${i * L + CX},${j * T + CY})">${LAPISAN[a](p, blk)}${kali(LAPISAN[b](p, blk), [warna.bata, warna.kunyit, '#5E8F88', '#8CA653'][i % 4])}${kali(LAPISAN[c](p, blk), i === 7 ? warna.kunyit : i > 7 ? '#EEE6D6' : '#5A4238')}</g>`)));
+  const k = new Kanvas(), o = [[0, 4, 9], [0, 6, 10], [0, 7, 11], [0, 5, 12], [1, 4, 13], [1, 6, 14], [1, 8, 15], [1, 8, 16], [2, 4, 17], [3, 7, 17], [0, 18, 9], [1, 18, 14]];
+  k.b = [0, 0, L * 12, T * 3];
+  o.forEach(([a, b, c], i) => [[0, false], [1, false], [1, true]].forEach(([p, blk], j) => k.mentah(`<g transform="translate(${i * L + CX},${j * T + CY})">${LAPISAN[a](p, blk)}${kali(LAPISAN[b](p, blk), [warna.bata, warna.kunyit, '#5E8F88', '#8CA653'][i % 4])}${kali(LAPISAN[c](p, blk), i === 7 ? warna.kunyit : i > 7 && i < 10 ? '#EEE6D6' : '#5A4238')}</g>`)));
   return k.besar(3);
 }
-module.exports = { lembar, L, T, CX, CY, sprite: { orang: contoh } };
+module.exports = { lembar, separuh, L, T, CX, CY, sprite: { orang: contoh } };

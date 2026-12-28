@@ -1,5 +1,6 @@
 mod barang;
 mod bareng;
+mod cerita;
 mod dunia;
 mod efek;
 mod gambar;

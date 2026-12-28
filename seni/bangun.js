@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const akar = path.join(__dirname, '..'), aset = path.join(akar, 'aset');
-const peta = require('./peta'), orang = require('./orang'), logo = require('./logo');
+const peta = require('./peta'), orang = require('./orang'), logo = require('./logo'), { LEBAR, TINGGI, lukisan } = require('./lukisan');
 const sprite = { ...require('./bangunan'), ...require('./alam').sprite, ...require('./ikon').sprite };
 const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
 
@@ -35,6 +35,9 @@ const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
   // Tanah dibagi 4 supaya muat di batas tekstur HP
   const W = peta.LEBAR / 2, H = peta.TINGGI / 2;
   await foto(peta.tanah(), peta.LEBAR, peta.TINGGI, 1.5, null, [0, 1, 2, 3].map((i) => [{ x: (i % 2) * W, y: (i >> 1) * H, width: W, height: H }, path.join(aset, `tanah${i}.png`)]));
+
+  // Lukisan cerita
+  for (const [i, f] of lukisan.entries()) await foto(f(), LEBAR, TINGGI, 0.8, path.join(aset, `lukisan${i}.png`));
 
   const urut = peta.BENDA.map(([nama, px, py, t]) => { const q = t || [0, 0, 0, 0]; return [nama, px, py, ...q]; });
   fs.writeFileSync(path.join(aset, 'letak.txt'), urut.map((u) => u.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')).join('\n') + '\n');

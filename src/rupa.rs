@@ -9,6 +9,8 @@ pub type Lapisan = [(usize, Color); 3];
 pub const WARNA_RAMBUT: [u32; 4] = [0x453634, 0x6B4A38, 0x99583A, 0xB98A4C];
 pub const WARNA_KAIN: [u32; 5] = [0xCF6A42, 0xEDB24A, 0x5E9A92, 0x93AD58, 0xF7EEDB];
 const KERUDUNG: u8 = 3;
+/// Baju terakhir, sasirangan, baru bisa dipilih setelah didapat dari Haji Darman.
+pub const JUMLAH_BAJU: u8 = 5;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, SerJson, DeJson)]
 pub struct Rupa {
@@ -30,7 +32,8 @@ impl Rupa {
     }
 
     pub fn nama_baju(&self) -> &'static str {
-        ["Kaus", "Kaus garis", "Kemeja", if self.cewek { "Baju kurung" } else { "Koko" }][self.baju as usize]
+        ["Kaus", "Kaus garis", "Kemeja", if self.cewek { "Baju kurung" } else { "Koko" }, "Sasirangan"]
+            [self.baju as usize]
     }
 
     /// Kerudung memakai warna kain, bukan warna rambut.
@@ -43,7 +46,7 @@ impl Rupa {
     }
 
     pub fn lapisan(&self) -> Lapisan {
-        let baju = [4, 5, 6, if self.cewek { 8 } else { 7 }][self.baju as usize];
+        let baju = [4, 5, 6, if self.cewek { 8 } else { 7 }, 18][self.baju as usize];
         let rambut = if self.cewek { 13 } else { 9 } + self.rambut as usize;
         [
             (self.cewek as usize, Color::from_hex(0xFFFFFF)),
@@ -56,7 +59,7 @@ impl Rupa {
     pub fn rapikan(mut self) -> Self {
         self.rambut %= 4;
         self.warna_rambut %= WARNA_RAMBUT.len() as u8;
-        self.baju %= 4;
+        self.baju %= JUMLAH_BAJU;
         self.warna_baju %= WARNA_KAIN.len() as u8;
         self
     }

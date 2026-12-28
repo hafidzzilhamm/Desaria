@@ -4,12 +4,13 @@ use crate::barang::{
     Barang::{self, *},
     SEMUA,
 };
+use crate::cerita::{Hadiah, Hal, Isi as Butuh, Tugas, BAB, LANGKAH, PERMINTAAN, UTANG};
+use crate::warga::{self, DARMAN};
 use nanoserde::{DeJson, SerJson};
 
 pub const BANGUN: f32 = 6.0 * 60.0;
 const TENGAH_MALAM: f32 = 24.0 * 60.0;
 const DETIK_SEHARI: f32 = 12.0 * 60.0; // lama satu hari di dunia nyata
-pub const ENERGI_PENUH: f32 = 100.0;
 const ENERGI_KETIDURAN: f32 = 60.0;
 pub const HASIL_PANEN: u32 = 3;
 pub const JUMLAH_PETAK: usize = 18;
@@ -80,6 +81,27 @@ pub static DAGANGAN: [Dagangan; 5] = [
     Dagangan { isi: Isi::Makanan { nama: "Es teh", gambar: "esTeh", energi: 10.0 }, harga: 3_000 },
 ];
 
+pub struct Perbaikan {
+    pub nama: &'static str,
+    pub harga: u32,
+    pub energi: f32, // energi penuh sesudahnya
+}
+
+pub static PERBAIKAN: [Perbaikan; 3] = [
+    Perbaikan { nama: "Atap baru", harga: 100_000, energi: 110.0 },
+    Perbaikan { nama: "Teras dan cat", harga: 200_000, energi: 125.0 },
+    Perbaikan { nama: "Ukiran dan lis", harga: 350_000, energi: 140.0 },
+];
+
+/// Keadaan permintaan sampingan.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Minta {
+    Belum, // belum waktunya ditawarkan
+    Tawar,
+    Jalan,
+    Selesai,
+}
+
 #[derive(SerJson, DeJson)]
 pub struct Dunia {
     pub hari: u32,
@@ -91,6 +113,17 @@ pub struct Dunia {
     bakul: Vec<u32>,
     rekor: Vec<f32>,       // ikan terpanjang tiap jenis
     pub obrolan: Vec<u32>, // berapa kali sudah bicara dengan tiap warga
+    // Kolom di bawah belum ada di simpanan lama
+    #[nserde(default)]
+    pub langkah: usize, // langkah cerita yang sedang dijalani
+    #[nserde(default)]
+    pub hitung: u32, // kemajuan tugas yang dihitung
+    #[nserde(default)]
+    permintaan: Vec<u8>, // 0 belum diterima, 1 jalan, 2 selesai
+    #[nserde(default)]
+    pub rumah: usize, // berapa PERBAIKAN yang sudah jadi
+    #[nserde(default)]
+    pub hari_tamat: u32,
 }
 
 impl Dunia {
@@ -98,13 +131,18 @@ impl Dunia {
         let mut d = Self {
             hari: 1,
             menit: BANGUN,
-            energi: ENERGI_PENUH,
+            energi: 100.0,
             petak: Default::default(),
             bibit: 0,
             uang: 15_000,
             bakul: Vec::new(),
             rekor: Vec::new(),
             obrolan: Vec::new(),
+            langkah: 0,
+            hitung: 0,
+            permintaan: Vec::new(),
+            rumah: 0,
+            hari_tamat: 0,
         }
         .rapikan();
         d.tambah(BibitCabai, 6);
@@ -117,7 +155,10 @@ impl Dunia {
     pub fn rapikan(mut self) -> Self {
         self.bakul.resize(SEMUA.len(), 0);
         self.rekor.resize(SEMUA.len(), 0.0);
-        self.obrolan.resize(crate::warga::semua().len(), 0);
+        self.obrolan.resize(warga::JUMLAH, 0);
+        self.permintaan.resize(PERMINTAAN.len(), 0);
+        self.langkah = self.langkah.min(LANGKAH.len());
+        self.rumah = self.rumah.min(PERBAIKAN.len());
         self.bibit %= TANAMAN.len();
         for p in &mut self.petak {
             p.isi = p.isi.filter(|i| i.0 < TANAMAN.len());
@@ -135,6 +176,9 @@ impl Dunia {
     /// Memasukkan ikan ke bakul. True kalau memecahkan rekor jenis itu.
     pub fn catat_ikan(&mut self, b: Barang, ukuran: f32) -> bool {
         self.tambah(b, 1);
+        if b != Sandal {
+            self.catat(Hal::Ikan);
+        }
         let lama = self.rekor[b as usize];
         self.rekor[b as usize] = lama.max(ukuran);
         lama > 0.0 && ukuran > lama && b != Sandal
@@ -149,12 +193,16 @@ impl Dunia {
         cukup
     }
 
-    /// Menjual `n` barang ke warung. Menghasilkan uang yang didapat.
-    pub fn jual(&mut self, b: Barang, n: u32) -> u32 {
+    pub fn energi_penuh(&self) -> f32 {
+        self.rumah.checked_sub(1).map_or(100.0, |n| PERBAIKAN[n].energi)
+    }
+
+    /// Menjual `n` barang. Menghasilkan uang yang didapat.
+    pub fn jual(&mut self, b: Barang, n: u32, pasar: bool) -> u32 {
         let n = n.min(self.punya(b));
         self.bakul[b as usize] -= n;
-        self.uang += n * b.harga();
-        n * b.harga()
+        self.uang += n * b.harga_di(pasar);
+        n * b.harga_di(pasar)
     }
 
     pub fn beli(&mut self, d: &Dagangan) -> Result<(), &'static str> {
@@ -164,10 +212,10 @@ impl Dunia {
         match d.isi {
             Isi::Bibit(b) => self.tambah(b, 1),
             Isi::Makanan { energi, .. } => {
-                if self.energi >= ENERGI_PENUH {
+                if self.energi >= self.energi_penuh() {
                     return Err("Masih kenyang");
                 }
-                self.energi = (self.energi + energi).min(ENERGI_PENUH);
+                self.energi = (self.energi + energi).min(self.energi_penuh());
             }
         }
         self.uang -= d.harga;
@@ -188,7 +236,8 @@ impl Dunia {
     pub fn tidur(&mut self, ketiduran: bool) {
         self.hari += 1;
         self.menit = BANGUN;
-        self.energi = if ketiduran { ENERGI_KETIDURAN } else { ENERGI_PENUH };
+        self.energi = if ketiduran { ENERGI_KETIDURAN } else { self.energi_penuh() };
+        self.catat(Hal::Tidur);
         for p in &mut self.petak {
             if let (Some((_, umur)), true) = (&mut p.isi, p.basah) {
                 *umur += 1;
@@ -229,6 +278,7 @@ impl Dunia {
                 }
                 self.bakul[TANAMAN[self.bibit].bibit as usize] -= 1;
                 self.petak[n].isi = Some((self.bibit, 0));
+                self.catat(Hal::Tanam);
                 if self.punya(TANAMAN[self.bibit].bibit) == 0 {
                     self.ganti_bibit();
                 }
@@ -242,9 +292,149 @@ impl Dunia {
                 let (t, _) = self.petak[n].isi.take().expect("petak kosong dipanen");
                 let hasil = (TANAMAN[t].hasil, HASIL_PANEN);
                 self.tambah(hasil.0, hasil.1);
+                self.catat(Hal::Panen);
                 Ok(Some(hasil))
             }
         }
+    }
+}
+
+/// Cerita utama, permintaan warga, dan perbaikan rumah.
+impl Dunia {
+    pub fn tugas(&self) -> Option<Tugas> {
+        LANGKAH.get(self.langkah).map(|l| l.tugas)
+    }
+    pub fn tamat(&self) -> bool {
+        self.langkah >= LANGKAH.len()
+    }
+    /// Bab yang sedang berjalan. Sesudah tamat nilainya satu lebih dari bab terakhir.
+    pub fn bab(&self) -> usize {
+        LANGKAH.get(self.langkah).map_or(BAB.len(), |l| l.bab)
+    }
+    fn catat(&mut self, hal: Hal) {
+        if matches!(self.tugas(), Some(Tugas::Hitung(h, _)) if h == hal) {
+            self.hitung += 1;
+        }
+    }
+    fn lengkap(&self, butuh: Butuh) -> bool {
+        butuh.iter().all(|&(b, n)| self.punya(b) >= n)
+    }
+    fn serahkan(&mut self, butuh: Butuh) {
+        for &(b, n) in butuh {
+            self.bakul[b as usize] -= n;
+        }
+    }
+
+    /// Syarat langkah sekarang sudah terpenuhi, tinggal menemui orang atau tempatnya.
+    pub fn siap(&self) -> bool {
+        match self.tugas() {
+            None => false,
+            Some(Tugas::Mulai | Tugas::Bicara(_) | Tugas::Periksa(_)) => true,
+            Some(Tugas::BicaraMalam(_)) => self.malam(),
+            Some(Tugas::Antar(butuh, _)) => self.lengkap(butuh),
+            Some(Tugas::Bayar(n, _) | Tugas::Kumpul(n)) => self.uang >= n,
+            Some(Tugas::Hitung(_, n)) => self.hitung >= n,
+        }
+    }
+
+    /// Menyelesaikan langkah sekarang: menyerahkan yang diminta dan menerima hadiahnya.
+    pub fn lanjut(&mut self) {
+        if !self.siap() {
+            return;
+        }
+        let l = &LANGKAH[self.langkah];
+        match l.tugas {
+            Tugas::Antar(butuh, _) => self.serahkan(butuh),
+            Tugas::Bayar(n, _) => self.uang -= n,
+            _ => {}
+        }
+        l.hadiah.iter().for_each(|&h| self.terima(h));
+        self.langkah += 1;
+        self.hitung = 0;
+        if self.tamat() {
+            self.hari_tamat = self.hari;
+        }
+    }
+
+    fn terima(&mut self, h: Hadiah) {
+        match h {
+            Hadiah::Uang(n) => self.uang += n,
+            Hadiah::Barang(b, n) => self.tambah(b, n),
+            // Tidak disimpan sendiri, lihat `dapat`
+            Hadiah::Jukung | Hadiah::Joran | Hadiah::Sasirangan => {}
+        }
+    }
+
+    /// Hadiah tetap yang sudah didapat, dibaca dari langkah dan permintaan yang selesai.
+    pub fn dapat(&self, h: Hadiah) -> bool {
+        LANGKAH[..self.langkah].iter().any(|l| l.hadiah.contains(&h))
+            || (0..PERMINTAAN.len()).any(|n| self.permintaan[n] == 2 && PERMINTAAN[n].hadiah == h)
+    }
+
+    pub fn sisa_utang(&self) -> u32 {
+        let bayar = |t: &Tugas| if let Tugas::Bayar(n, DARMAN) = *t { n } else { 0 };
+        UTANG - LANGKAH[..self.langkah].iter().map(|l| bayar(&l.tugas)).sum::<u32>()
+    }
+
+    pub fn keadaan_minta(&self, n: usize) -> Minta {
+        match self.permintaan[n] {
+            0 if self.bab() < PERMINTAAN[n].mulai => Minta::Belum,
+            0 => Minta::Tawar,
+            1 => Minta::Jalan,
+            _ => Minta::Selesai,
+        }
+    }
+    pub fn minta_siap(&self, n: usize) -> bool {
+        self.keadaan_minta(n) == Minta::Jalan && self.lengkap(PERMINTAAN[n].butuh)
+    }
+    pub fn terima_minta(&mut self, n: usize) {
+        self.permintaan[n] = 1;
+    }
+    pub fn selesaikan_minta(&mut self, n: usize) {
+        if !self.minta_siap(n) {
+            return;
+        }
+        self.serahkan(PERMINTAAN[n].butuh);
+        self.permintaan[n] = 2;
+        self.terima(PERMINTAAN[n].hadiah);
+    }
+
+    pub fn perbaiki(&mut self) -> Result<&'static Perbaikan, &'static str> {
+        let p = PERBAIKAN.get(self.rumah).ok_or("Rumahnya sudah bagus")?;
+        if self.uang < p.harga {
+            return Err("Uangmu belum cukup");
+        }
+        self.uang -= p.harga;
+        self.rumah += 1;
+        Ok(p)
+    }
+
+    /// Pasar terapung: tiap pagi, sesudah cerita tamat.
+    pub fn pasar_buka(&self) -> bool {
+        self.tamat() && self.menit < 9.0 * 60.0
+    }
+
+    fn kemajuan(&self, butuh: Butuh) -> String {
+        let satu = |&(b, n): &(Barang, u32)| format!("{} {}/{n}", b.nama().to_lowercase(), self.punya(b).min(n));
+        butuh.iter().map(satu).collect::<Vec<_>>().join(", ")
+    }
+
+    /// Tujuan sekarang beserta kemajuannya.
+    pub fn teks_tujuan(&self) -> String {
+        let Some(l) = LANGKAH.get(self.langkah) else {
+            return "Pasar terapung buka jam 06.00 sampai 09.00. Naik dari ujung titian".to_string();
+        };
+        let maju = match l.tugas {
+            Tugas::Hitung(_, n) if n > 1 => format!(" ({}/{n})", self.hitung.min(n)),
+            Tugas::Antar(butuh, _) => format!(" ({})", self.kemajuan(butuh)),
+            Tugas::Bayar(n, _) if self.uang < n => format!(" (perlu {})", crate::tampilan::rupiah(n)),
+            Tugas::Kumpul(n) => format!(" (kurang {})", crate::tampilan::rupiah(n.saturating_sub(self.uang))),
+            _ => String::new(),
+        };
+        format!("{}{maju}", l.tujuan)
+    }
+    pub fn teks_minta(&self, n: usize) -> String {
+        format!("{} ({})", PERMINTAAN[n].nama, self.kemajuan(PERMINTAAN[n].butuh))
     }
 }
 
@@ -283,7 +473,7 @@ mod tes {
     fn bibit_habis_pindah_ke_jenis_lain() {
         let mut d = Dunia::baru();
         for n in 0..14 {
-            d.energi = ENERGI_PENUH;
+            d.energi = 100.0;
             d.kerjakan(n, Kerja::Tanam).unwrap();
         }
         assert_eq!(d.kerja_di(14), None);
@@ -302,7 +492,7 @@ mod tes {
     fn jual_beli_di_warung() {
         let mut d = Dunia::baru();
         d.tambah(Haruan, 2);
-        assert_eq!(d.jual(Haruan, 5), 36_000);
+        assert_eq!(d.jual(Haruan, 5, false), 36_000);
         assert_eq!((d.uang, d.punya(Haruan)), (51_000, 0));
         d.beli(&DAGANGAN[0]).unwrap();
         assert_eq!((d.uang, d.punya(BibitCabai)), (45_000, 7));
@@ -331,6 +521,80 @@ mod tes {
         let e = Dunia::deserialize_json(&d.serialize_json()).unwrap().rapikan();
         assert_eq!((e.hari, e.uang, e.energi, e.petak[3].isi), (d.hari, d.uang, d.energi, d.petak[3].isi));
         assert_eq!((e.bakul, e.rekor), (d.bakul, d.rekor));
+    }
+
+    #[test]
+    fn simpanan_hari_ketiga_masih_bisa_dibaca() {
+        let baru = Dunia::baru().serialize_json();
+        let lama = format!("{}}}", &baru[..baru.find(",\"langkah\"").unwrap()]);
+        let d = Dunia::deserialize_json(&lama).unwrap().rapikan();
+        assert_eq!((d.langkah, d.rumah, d.permintaan.len(), d.uang), (0, 0, 4, 15_000));
+    }
+
+    /// Memainkan seluruh cerita: tiap langkah harus bisa selesai dan tidak pernah buntu.
+    #[test]
+    fn cerita_bisa_ditamatkan() {
+        let mut d = Dunia::baru();
+        let mut dicari = 0;
+        while let Some(tugas) = d.tugas() {
+            let sebelum = d.langkah;
+            match tugas {
+                Tugas::Mulai | Tugas::Bicara(_) | Tugas::Periksa(_) => {}
+                Tugas::BicaraMalam(_) => {
+                    d.menit = 9.0 * 60.0;
+                    assert!(!d.siap());
+                    d.menit = 19.0 * 60.0;
+                }
+                Tugas::Antar(butuh, _) => {
+                    butuh.iter().for_each(|&(b, _)| d.bakul[b as usize] = 0);
+                    assert!(!d.siap());
+                    butuh.iter().for_each(|&(b, n)| d.tambah(b, n));
+                }
+                Tugas::Bayar(n, _) | Tugas::Kumpul(n) => {
+                    dicari += n.saturating_sub(d.uang);
+                    d.uang = d.uang.max(n);
+                }
+                Tugas::Hitung(Hal::Ikan, n) => (0..n).for_each(|_| {
+                    d.catat_ikan(Seluang, 9.0);
+                }),
+                Tugas::Hitung(Hal::Tidur, n) => (0..n).for_each(|_| d.tidur(false)),
+                Tugas::Hitung(hal, n) => (0..n).for_each(|_| d.catat(hal)),
+            }
+            assert!(d.siap() && !d.teks_tujuan().contains("(perlu"), "langkah {sebelum}");
+            d.lanjut();
+            assert_eq!(d.langkah, sebelum + 1);
+        }
+        println!("uang yang harus dicari pemain: {dicari}");
+        assert!((600_000..1_100_000).contains(&dicari));
+        assert!(d.tamat() && d.sisa_utang() == 0 && d.dapat(Hadiah::Jukung) && d.pasar_buka());
+    }
+
+    #[test]
+    fn permintaan_warga_dan_perbaikan_rumah() {
+        let mut d = Dunia::baru();
+        assert_eq!(d.keadaan_minta(3), Minta::Belum);
+        d.langkah = LANGKAH.len();
+        for (n, p) in PERMINTAAN.iter().enumerate() {
+            assert_eq!(d.keadaan_minta(n), Minta::Tawar);
+            d.terima_minta(n);
+            assert!(!d.minta_siap(n));
+            // Upah barang atau uang harus lebih menguntungkan daripada menjual ke warung
+            let nilai: u32 = p.butuh.iter().map(|&(b, n)| b.harga() * n).sum();
+            if let Hadiah::Uang(u) = p.hadiah {
+                assert!(u > nilai);
+            }
+            p.butuh.iter().for_each(|&(b, n)| d.tambah(b, n));
+            d.selesaikan_minta(n);
+            assert_eq!(d.keadaan_minta(n), Minta::Selesai);
+        }
+        assert!(d.dapat(Hadiah::Joran) && d.dapat(Hadiah::Sasirangan));
+
+        d.uang = 650_000;
+        for p in &PERBAIKAN {
+            d.perbaiki().unwrap();
+            assert_eq!(d.energi_penuh(), p.energi);
+        }
+        assert!(d.perbaiki().is_err() && d.uang == 0);
     }
 
     #[test]

@@ -62,6 +62,11 @@ impl Barang {
         }
     }
 
+    /// Di pasar terapung harganya lebih bagus daripada di warung.
+    pub fn harga_di(self, pasar: bool) -> u32 {
+        if pasar { self.harga() * 13 / 10 } else { self.harga() }
+    }
+
     pub fn bibit(self) -> bool {
         matches!(self, BibitCabai | BibitTerong | BibitJagung)
     }

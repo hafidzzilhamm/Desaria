@@ -85,7 +85,7 @@ function tiangTeras(k, xs, y, z0, z1, c = kayu) {
 }
 
 // Rumah panggung biasa. Ukuran l x d petak, termasuk teras 1 petak di depan.
-function rumah({ l, d, cat, daun, atap, puncak = 3.1, tambal, emper }) {
+function rumah({ l, d, cat, daun, atap, puncak = 3.1, tambal, emper, pot, lis }) {
   const k = new Kanvas(), z = 0.62, t = 1.95, yb = d - 1.45, yt = d - 0.45;
   kolong(k, 0, 0, l, yt, z);
   lantai(k, 0, 0, l, yt, z);
@@ -98,9 +98,14 @@ function rumah({ l, d, cat, daun, atap, puncak = 3.1, tambal, emper }) {
   k.balok(l - 1.05, yb + 0.1, l - 0.2, yb + 0.35, z + 0.2, z + 0.28, kayuTua);
   pagarTeras(k, 0.05, yb, l - 0.05, yt - 0.05, z, [p - 0.1, p + 0.7]);
   tangga(k, p - 0.05, p + 0.65, yt, z);
+  if (pot) for (const x of [0.35, 0.8, l - 0.3]) { // pot bunga di tepi teras
+    const [a, b] = iso(x, yt - 0.18, z);
+    k.mentah(`<path d="M${a - 6},${b - 9}h12l-2,10h-8z" fill="${warna.bata}" stroke="${warna.ulin}" stroke-width="1.3"/><circle cx="${a - 4}" cy="${b - 13}" r="5" fill="${warna.daun}" stroke="${warna.ulin}" stroke-width="1.2"/><circle cx="${a + 4}" cy="${b - 14}" r="5.4" fill="${terang(warna.daun)}" stroke="${warna.ulin}" stroke-width="1.2"/><circle cx="${a}" cy="${b - 18}" r="2.4" fill="${warna.kunyit}"/><circle cx="${a + 5}" cy="${b - 12}" r="2" fill="${warna.beras}"/>`);
+  }
   if (emper) tiangTeras(k, [0.08, l - 0.08], yt - 0.06, z, 1.95);
   if (emper) k.sirap([-0.25, yt + 0.1, 1.9], [l + 0.25, yt + 0.1, 1.9], [l + 0.25, yb - 0.02, 2.12], [-0.25, yb - 0.02, 2.12], terang(atap, 0.22), 3);
-  atapMelintang(k, 0, l, 0, yb, t, puncak, atap, { oy: 0.22 });
+  atapMelintang(k, 0, l, 0, yb, t, puncak, atap, { oy: 0.22, ...(lis ? { lis: 0.75, ukir: true, silang: 1.7 } : {}) });
+  if (lis) for (let x = -0.15; x < l + 0.15; x += 0.2) k.poli([[x - 0.1, yt + 0.1, 1.9], [x + 0.1, yt + 0.1, 1.9], [x, yt + 0.1, 1.78]], warna.kunyit, { tebal: 1 });
   if (tambal) for (const [x, u, w] of [[0.7, 0.35, 0.5], [2.3, 0.62, 0.42]]) { // seng tambalan, rumah lama
     const f = (xx, v) => [xx, yb - (yb / 2) * v, t + (puncak - t) * v];
     k.poli([f(x, u), f(x + w, u), f(x + w, u + 0.24), f(x, u + 0.24)], '#A9A48C', { tebal: 1.2 });
@@ -193,6 +198,10 @@ function warung() {
 }
 
 const rumahAyah = () => rumah({ l: 4, d: 4, cat: '#8E7358', daun: '#5F8577', atap: '#7C5442', tambal: true });
+// Tahap perbaikan rumah: atap, lalu teras dan cat, lalu ukiran
+const rumahAyah1 = () => rumah({ l: 4, d: 4, cat: '#8E7358', daun: '#5F8577', atap: '#8A5138' });
+const rumahAyah2 = () => rumah({ l: 4, d: 4, cat: '#6E9C8E', daun: warna.beras, atap: '#8A5138', emper: true, pot: true });
+const rumahAyah3 = () => rumah({ l: 4, d: 4, cat: '#5F9488', daun: warna.kunyit, atap: '#9A5638', emper: true, pot: true, lis: true });
 const rumahKai = () => rumah({ l: 3, d: 4, cat: '#7E9A7A', daun: warna.beras, atap: sirap, puncak: 2.95, emper: true });
 const rumahKuning = () => rumah({ l: 4, d: 4, cat: '#D9AE5E', daun: '#8C4A33', atap: sirapTua, puncak: 3.2 });
-module.exports = { rumahAyah, rumahKai, rumahKuning, bubunganTinggi, warung };
+module.exports = { rumahAyah, rumahAyah1, rumahAyah2, rumahAyah3, rumahKai, rumahKuning, bubunganTinggi, warung };

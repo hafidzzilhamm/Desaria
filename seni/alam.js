@@ -103,13 +103,19 @@ function rumbia(benih) { // rumpun rumbia dan rumput air di tepi sungai
   return k;
 }
 
-function jukung(muatan) { // sejajar sumbu y
-  const k = new Kanvas(), c = '#8A5A3A';
+function jukung(muatan, keadaan) { // sejajar sumbu y
+  const k = new Kanvas(), c = keadaan === 'bocor' ? '#6B5B48' : keadaan === 'baru' ? '#A5683E' : '#8A5A3A';
   const p = (s, g) => Array.from({ length: 15 }, (_, i) => { const u = i / 14 * 2 - 1; return iso(s * 0.42 * (1 - Math.abs(u) ** 2.6), u * 1.7, g + 0.34 * Math.abs(u) ** 3); });
   k.bidang([...p(-1, 0.12), ...p(1, 0.12).reverse()], teduh(kayuTua, 0.3));
   for (const y of [-0.9, 0, 0.9]) k.poli([[-0.34, y - 0.12, 0.1], [0.34, y - 0.12, 0.1], [0.34, y + 0.12, 0.1], [-0.34, y + 0.12, 0.1]], terang(kayu), { tebal: 1.2 });
   k.bidang([...p(1, 0.14), ...Array.from({ length: 15 }, (_, i) => { const u = 1 - i / 14 * 2; return iso(0.3 * (1 - Math.abs(u) ** 2.6), u * 1.55, -0.1 + 0.3 * Math.abs(u) ** 3); })], teduh(c, 0.2));
-  k.bidang([...p(1, 0.14), ...p(1, 0.08).reverse()], warna.kunyit, { tebal: 1 });
+  k.bidang([...p(1, 0.14), ...p(1, 0.08).reverse()], keadaan === 'bocor' ? '#8C8A62' : warna.kunyit, { tebal: 1 });
+  if (keadaan === 'bocor') { // air menggenang, lumut, dan haluan yang pecah
+    k.poli([[-0.26, 0.2, 0.1], [0.26, 0.2, 0.1], [0.2, 1.15, 0.16], [-0.2, 1.15, 0.16]], warna.sungai, { tebal: 1 });
+    for (const [x, y] of [[0.36, -0.7], [0.4, 0.3], [0.37, 0.65], [0.3, -1.1]]) { const [a, b] = iso(x, y, 0.1); k.mentah(`<ellipse cx="${n(a)}" cy="${n(b)}" rx="5" ry="3" fill="${warna.daun}" stroke="${warna.ulin}" stroke-width=".9"/>`); }
+    k.garis([[0.3, 1.05, 0.2], [0.24, 1.2, 0.08], [0.32, 1.25, 0.0]], warna.ulin, 2.6);
+    return k;
+  }
   if (muatan) {
     const bakul = (x, y, w) => { const [a, b] = iso(x, y, 0.16); k.lengkung(`M${n(a - 12)},${n(b - 5)}L${n(a - 9)},${n(b + 5)}Q${n(a)},${n(b + 9)} ${n(a + 9)},${n(b + 5)}L${n(a + 12)},${n(b - 5)}Z`, '#C08D52', [[a - 13, b - 14], [a + 13, b + 9]]);
       for (const [i, j] of [[-7, -5], [0, -4], [7, -5], [-4, -10], [4, -10]]) k.mentah(`<circle cx="${n(a + i)}" cy="${n(b + j)}" r="4.4" fill="${w}" stroke="${warna.ulin}" stroke-width="1.1"/>`); };
@@ -167,7 +173,7 @@ function papanNama() {
 const sprite = {
   rambutan: () => pohonBuah(3, warna.bata).besar(1.3), rindang: () => pohonBuah(11).besar(1.35), karet1: () => karet(1).besar(1.3), karet2: () => karet(5).besar(1.3), karet3: () => karet(9).besar(1.3),
   kelapa1: () => kelapa(2).besar(1.2), kelapa2: () => kelapa(8).besar(1.2), pisang: () => pisang(4).besar(1.35), semak1: () => semak(1).besar(1.2), semak2: () => semak(6, warna.kunyit), semak3: () => semak(8, warna.bata),
-  rumbia1: () => rumbia(2), rumbia2: () => rumbia(7), jukung: () => jukung(false), jukungDagang: () => jukung(true), jemuran, tempayan,
+  rumbia1: () => rumbia(2), rumbia2: () => rumbia(7), jukung: () => jukung(false), jukungDagang: () => jukung(true), jukungAyah: () => jukung(false, 'bocor'), jukungBaru: () => jukung(false, 'baru'), jemuran, tempayan,
   pagarX: () => pagar('x', 3), pagarY: () => pagar('y', 3), paraPara, papanNama,
 };
 module.exports = { sprite };
