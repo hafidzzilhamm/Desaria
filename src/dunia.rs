@@ -10,7 +10,7 @@ use nanoserde::{DeJson, SerJson};
 
 pub const BANGUN: f32 = 6.0 * 60.0;
 const TENGAH_MALAM: f32 = 24.0 * 60.0;
-const DETIK_SEHARI: f32 = 12.0 * 60.0; // lama satu hari di dunia nyata
+const DETIK_SEHARI: f32 = 5.0 * 60.0; // lama satu hari di dunia nyata
 const ENERGI_KETIDURAN: f32 = 60.0;
 pub const HASIL_PANEN: u32 = 3;
 pub const JUMLAH_PETAK: usize = 18;
@@ -182,6 +182,10 @@ impl Dunia {
         let lama = self.rekor[b as usize];
         self.rekor[b as usize] = lama.max(ukuran);
         lama > 0.0 && ukuran > lama && b != Sandal
+    }
+
+    pub fn belum_pernah_dapat_ikan(&self) -> bool {
+        self.rekor.iter().all(|r| *r == 0.0)
     }
 
     /// Mengurangi energi. Gagal kalau sisanya tidak cukup.
@@ -598,9 +602,9 @@ mod tes {
     }
 
     #[test]
-    fn satu_hari_dua_belas_menit() {
+    fn satu_hari_lima_menit() {
         let mut d = Dunia::baru();
-        assert!(!d.maju(11.9 * 60.0));
+        assert!(!d.maju(4.9 * 60.0));
         assert!(d.maju(0.2 * 60.0));
         d.tidur(true);
         assert_eq!((d.hari, d.menit, d.energi), (2, BANGUN, 60.0));

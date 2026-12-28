@@ -85,6 +85,11 @@ impl Pemain {
         self.jarak += (self.posisi - awal).length();
     }
 
+    /// Berapa kali telapak kaki sudah menapak, sesuai gambar langkahnya.
+    pub fn tapak(&self) -> u32 {
+        (self.jarak * 3.4 / 2.0) as u32
+    }
+
     /// Membungkuk sebentar untuk mengerjakan kebun.
     pub fn bungkuk(&mut self) {
         self.kerja = 1.0;

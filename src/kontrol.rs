@@ -55,8 +55,9 @@ impl Kontrol {
         [KeyCode::E, KeyCode::Space, KeyCode::Enter].into_iter().any(is_key_pressed)
     }
 
-    pub fn tahan(&self) -> bool {
-        !self.pegang.is_empty() || [KeyCode::E, KeyCode::Space, KeyCode::Enter].into_iter().any(is_key_down)
+    /// Letak tekanan baru, kalau ada.
+    pub fn titik(&mut self) -> Option<Vec2> {
+        self.baru.take().map(|b| b.1)
     }
 
     pub fn lepas_stik(&mut self) {

@@ -3,6 +3,7 @@
 
 use crate::pemain::Pemain;
 use crate::rupa::{rapikan_nama, Rupa};
+use crate::suara::Bunyi;
 use crate::web::{self, Ambil};
 use macroquad::prelude::*;
 use nanoserde::{DeJson, SerJson};
@@ -108,7 +109,11 @@ impl Bareng {
             t.sosok.lapisan = lapisan;
             t.sosok.atur_arah(o.h & 1 != 0, o.h & 2 != 0);
             t.sosok.jalan = o.h & 4 != 0;
+            let lama = t.sapa;
             t.sapa = (o.s as usize).checked_sub(1).and_then(|n| SAPAAN.get(n).copied());
+            if t.sapa.is_some() && t.sapa != lama {
+                Bunyi::Sapa.nada(0.9, 1.0);
+            }
         }
     }
 }

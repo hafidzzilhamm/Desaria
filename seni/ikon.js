@@ -20,6 +20,7 @@ function ikan({ l, t, c, perut = warna.beras, motif = '', ekor = 'bulat', sirip 
   return kotak(s);
 }
 const garisIkan = (xs, t, w, tebal = 2) => xs.map((x) => g(`M${x},${-t}q2,${t} 0,${t * 1.7}`, w, tebal, 0.65)).join('');
+const corong = (extra) => kotak(p('M-17,-6H-10L0,-14V14L-10,6H-17Z', warna.kunyit, 2.2) + extra);
 const jenisIkan = {
   seluang: ikan({ l: 14, t: 4, c: '#B9B78E', ekor: 'cagak', motif: g('M-6,-.5H7', '#6D7A5E', 1.6, 0.8) }),
   sapat: ikan({ l: 15, t: 9.5, c: '#A08F62', motif: garisIkan([-3, 2, 6], 6, '#5E5238', 1.7) + `<circle cx="1" cy="0" r="1.8" fill="${U}"/>` }),
@@ -59,6 +60,9 @@ const sprite = {
   palu: kotak(g('M-12,15L6,-6', U, 7) + g('M-12,15L6,-6', '#C2905A', 4) + p('M-4,-12L6,-17L17,-5L12,2L7,-3L3,-2Z', '#8C9A92')),
   baju: kotak(p('M-8,-14Q0,-8 8,-14L18,-7L13,2L10,0V15H-10V0L-13,2L-18,-7Z', warna.sungai) + g('M-5,-6q-3,3 0,6t0,6t0,6M5,-6q-3,3 0,6t0,6t0,6', warna.beras, 1.8)),
   buku: kotak(p('M-15,-15H11Q15,-15 15,-11V16H-11Q-15,16 -15,12Z', '#8A5A3A') + p('M-11,-11H12V11H-11Z', warna.beras, 1.3) + g('M-7,-6H8M-7,-1H8M-7,4H3', U, 1.6)),
+  suara: corong(g('M6,-7Q11,0 6,7', U, 2.6) + g('M11,-12Q19,0 11,12', U, 2.6)),
+  suaraSaja: corong(g('M6,-7Q11,0 6,7', U, 2.6)),
+  senyap: corong(g('M7,-6L17,6M17,-6L7,6', warna.bata, 3)),
   jukungKecil: kotak(p('M-20,-5Q-10,3 0,3T20,-5Q15,13 8,13H-8Q-15,13 -20,-5Z', '#9A6540') + g('M-18,0Q0,12 18,0', warna.kunyit, 2) + g('M6,-15L-4,8', U, 3)),
   pelampung: () => { const k = new Kanvas(); k.b = [-7, -14, 7, 5]; k.mentah(g('M0,-6V-12', U, 2.4) + p('M-4.6,0A4.6,5 0 0 1 4.6,0Z', warna.bata, 1.3) + p('M-4.6,0A4.6,3.4 0 0 0 4.6,0Z', warna.beras, 1.3)); return k; },
   tunas: tanaman(rimbun(0, [daun(-8, -8, hijau), daun(8, -8, hijau), daun(0, -10, hijauMuda)]), 14),

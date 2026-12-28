@@ -1,124 +1,167 @@
-//! Memancing: lempar, tunggu, sentak waktu digigit, lalu tarik.
-//! Makin tegang senarnya makin cepat ikan terangkat, tapi makin dekat juga ke putus.
+//! Memancing: lempar, tunggu, ketuk waktu digigit, lalu ikuti bulatan.
+//! Tiap bulatan punya cincin yang mengecil. Ketuk saat cincinnya pas di tepi bulatan.
 
 use crate::barang::Ikan;
+use macroquad::math::{vec2, Vec2};
+use macroquad::rand::RandGenerator;
 
-pub const WAKTU_SENTAK: f32 = 0.7;
-const BATAS_KENDUR: f32 = 2.6;
+pub const WAKTU_GIGIT: f32 = 1.4;
+pub const NYAWA: u32 = 3;
+const JARAK_PAS: f32 = 0.13; // detik, sebelum atau sesudah saat yang tepat
+const JARAK_LUMAYAN: f32 = 0.28;
+const JARAK_CEPAT: f32 = 0.5; // ketukan yang lebih awal dari ini diabaikan, bukan dihitung meleset
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Nilai {
+    Pas,
+    Lumayan,
+    Meleset,
+}
+
+pub struct Bulatan {
+    pub letak: Vec2, // -1 sampai 1, dipetakan ke layar oleh tampilan
+    pub saat: f32,   // detik ke berapa harus diketuk
+    pub nilai: Option<(Nilai, f32)>, // dan kapan dinilai
+}
 
 pub struct Tarikan {
-    pub tegang: f32, // 1 = senar putus
-    pub maju: f32,   // 1 = ikan terangkat
-    pub berontak: bool,
-    ganti: f32, // sisa waktu sampai ikan berubah sikap
-    kendur: f32,
+    pub bulatan: Vec<Bulatan>,
+    pub umur: f32,
+    pub muncul: f32, // berapa detik sebelum `saat` bulatannya mulai terlihat
+    pub nyawa: u32,
+    pub baru: Option<Nilai>, // nilai yang keluar di gambar ini
+    longgar: f32,
 }
 
 pub enum Tahap {
     Lempar(f32),
-    Tunggu { sisa: f32, colek: f32 }, // colek > 0: umpan cuma dicolek, jangan disentak dulu
+    Tunggu { sisa: f32, colek: f32 }, // colek > 0: umpannya baru dicolek
     Gigit(f32),
     Tarik(Tarikan),
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Hasil {
-    Dapat,
-    TerlaluCepat,
+    Dapat { mutu: f32 }, // 1 = semua ketukan pas
     TerlaluLambat,
-    Putus,
     Lepas,
 }
 
 pub struct Pancing {
     pub ikan: &'static Ikan,
     pub tahap: Tahap,
-    tunggu: f32,
-    lentur: f32, // pengali tegangan, lebih kecil = joran lebih sabar
+    joran_kuning: bool,
+    acak: RandGenerator,
 }
 
 impl Pancing {
-    pub fn lempar(ikan: &'static Ikan, tunggu: f32, joran_kuning: bool) -> Self {
-        Self { ikan, tahap: Tahap::Lempar(0.0), tunggu, lentur: if joran_kuning { 0.8 } else { 1.0 } }
+    pub fn lempar(ikan: &'static Ikan, joran_kuning: bool, benih: u64) -> Self {
+        let acak = RandGenerator::new();
+        acak.srand(benih);
+        Self { ikan, tahap: Tahap::Lempar(0.0), joran_kuning, acak }
     }
 
-    /// `tekan` = baru ditekan, `tahan` = sedang ditahan, `acak` antara 0 dan 1.
-    pub fn maju(&mut self, dt: f32, tekan: bool, tahan: bool, acak: f32) -> Option<Hasil> {
+    /// `ketuk`: layar baru diketuk. Saat menarik, artinya bulatan yang sedang giliran kena ketuk.
+    pub fn maju(&mut self, dt: f32, ketuk: bool) -> Option<Hasil> {
         match &mut self.tahap {
             Tahap::Lempar(t) => {
                 *t += dt / 0.45;
                 if *t >= 1.0 {
-                    self.tahap = Tahap::Tunggu { sisa: self.tunggu, colek: 0.0 };
+                    self.tahap = Tahap::Tunggu { sisa: self.acak.gen_range(1.4, 3.6), colek: 0.0 };
                 }
             }
             Tahap::Tunggu { sisa, colek } => {
-                if tekan {
-                    return Some(Hasil::TerlaluCepat);
-                }
                 *sisa -= dt;
                 *colek -= dt;
-                if *colek < -0.5 && *sisa > 0.6 && acak < dt * 0.55 {
+                if *colek < -0.5 && *sisa > 0.6 && self.acak.gen_range(0.0, 1.0) < dt * 0.55 {
                     *colek = 0.3;
                 }
                 if *sisa <= 0.0 {
-                    self.tahap = Tahap::Gigit(WAKTU_SENTAK);
+                    self.tahap = Tahap::Gigit(WAKTU_GIGIT);
                 }
             }
             Tahap::Gigit(sisa) => {
                 *sisa -= dt;
-                if tekan {
-                    self.tahap = Tahap::Tarik(Tarikan {
-                        tegang: 0.3,
-                        maju: 0.1,
-                        berontak: false,
-                        ganti: 1.2,
-                        kendur: 0.0,
-                    });
+                if ketuk {
+                    self.tahap = Tahap::Tarik(Tarikan::baru(self.ikan.kuat, self.joran_kuning, &self.acak));
                 } else if *sisa <= 0.0 {
                     return Some(Hasil::TerlaluLambat);
                 }
             }
-            Tahap::Tarik(t) => return t.maju(dt, tahan, acak, self.ikan.kuat, self.lentur),
+            Tahap::Tarik(t) => return t.maju(dt, ketuk),
         }
         None
     }
 }
 
 impl Tarikan {
-    fn maju(&mut self, dt: f32, tahan: bool, acak: f32, kuat: f32, lentur: f32) -> Option<Hasil> {
-        self.ganti -= dt;
-        if self.ganti <= 0.0 {
-            self.berontak = !self.berontak && kuat > 0.0;
-            self.ganti = if self.berontak {
-                0.4 + acak * 0.4 + kuat * 0.35
-            } else {
-                0.8 + acak * 1.4
-            };
-        }
-        let laju_tegang = match (tahan, self.berontak) {
-            (true, false) => (0.5 + kuat * 0.2) * lentur,
-            (true, true) => (0.75 + kuat * 1.0) * lentur,
-            (false, false) => -0.7,
-            (false, true) => -0.25,
-        };
-        self.tegang = (self.tegang + laju_tegang * dt).max(0.0);
-        let laju_maju = match (tahan, self.berontak) {
-            (true, _) => (0.16 + 0.5 * self.tegang) * (1.0 - kuat * 0.2),
-            (false, false) => -0.05,
-            (false, true) => -0.05 - kuat * 0.03,
-        };
-        self.maju = (self.maju + laju_maju * dt).max(0.0);
-        self.kendur = if self.tegang <= 0.02 { self.kendur + dt } else { 0.0 };
+    /// Ikan yang lebih kuat bulatannya lebih banyak dan lebih rapat.
+    fn baru(kuat: f32, joran_kuning: bool, acak: &RandGenerator) -> Self {
+        let muncul = 1.25 - kuat * 0.3;
+        let jeda = 0.85 - kuat * 0.27;
+        let (mut saat, mut kotak) = (muncul + 0.15, vec![4]);
+        let bulatan = (0..4 + (kuat * 5.0).round() as usize)
+            .map(|i| {
+                if i > 0 {
+                    // Satu petak dari 3 x 3, tidak mengulang dua petak terakhir supaya tidak bertumpuk
+                    let pilihan: Vec<i32> = (0..9).filter(|k| !kotak.iter().rev().take(2).any(|l| l == k)).collect();
+                    kotak.push(pilihan[acak.gen_range(0, pilihan.len() as i32) as usize]);
+                    saat += jeda * if acak.gen_range(0.0, 1.0) < 0.25 { 1.5 } else { 1.0 };
+                }
+                let k = kotak[i];
+                let geser = vec2(acak.gen_range(-0.12, 0.12), acak.gen_range(-0.12, 0.12));
+                let letak = vec2((k % 3 - 1) as f32, (k / 3 - 1) as f32) * 0.88 + geser;
+                Bulatan { letak, saat, nilai: None }
+            })
+            .collect();
+        let (nyawa, longgar) = if joran_kuning { (NYAWA + 1, 1.25) } else { (NYAWA, 1.0) };
+        Self { bulatan, umur: 0.0, muncul, nyawa, baru: None, longgar }
+    }
 
-        if self.maju >= 1.0 {
-            Some(Hasil::Dapat)
-        } else if self.tegang >= 1.0 {
-            Some(Hasil::Putus)
-        } else if self.kendur > BATAS_KENDUR {
-            Some(Hasil::Lepas)
-        } else {
-            None
+    /// Bulatan yang sedang giliran diketuk.
+    pub fn giliran(&self) -> Option<&Bulatan> {
+        self.bulatan.iter().find(|b| b.nilai.is_none())
+    }
+
+    pub fn selesai(&self) -> f32 {
+        let kena = self.bulatan.iter().filter(|b| b.nilai.is_some()).count();
+        kena as f32 / self.bulatan.len() as f32
+    }
+
+    fn maju(&mut self, dt: f32, ketuk: bool) -> Option<Hasil> {
+        self.umur += dt;
+        self.baru = None;
+        if let Some(b) = self.bulatan.iter_mut().find(|b| b.nilai.is_none()) {
+            let selisih = (self.umur - b.saat) / self.longgar;
+            let nilai = match selisih.abs() {
+                _ if selisih > JARAK_LUMAYAN => Some(Nilai::Meleset),
+                _ if !ketuk => None,
+                j if j <= JARAK_PAS => Some(Nilai::Pas),
+                j if j <= JARAK_LUMAYAN => Some(Nilai::Lumayan),
+                j if j <= JARAK_CEPAT => Some(Nilai::Meleset),
+                _ => None,
+            };
+            if let Some(n) = nilai {
+                b.nilai = Some((n, self.umur));
+                self.baru = nilai;
+                if n == Nilai::Meleset {
+                    self.nyawa -= 1;
+                    if self.nyawa == 0 {
+                        return Some(Hasil::Lepas);
+                    }
+                }
+            }
+            return None;
         }
+        // Jeda sebentar supaya nilai bulatan terakhir sempat terlihat
+        let terakhir = self.bulatan.last()?.nilai?.1;
+        let nilai = |b: &Bulatan| match b.nilai {
+            Some((Nilai::Pas, _)) => 1.0,
+            Some((Nilai::Lumayan, _)) => 0.5,
+            _ => 0.0,
+        };
+        let mutu = self.bulatan.iter().map(nilai).sum::<f32>() / self.bulatan.len() as f32;
+        (self.umur - terakhir > 0.35).then_some(Hasil::Dapat { mutu })
     }
 }
 
@@ -127,68 +170,90 @@ mod tes {
     use super::*;
     use crate::barang::{Barang, IKAN};
 
-    /// Memainkan satu tangkapan. `cara` menentukan kapan pemain menahan,
-    /// `telat` waktu reaksinya dalam gambar (60 per detik).
-    fn mainkan(ikan: &'static Ikan, benih: u32, telat: usize, cara: impl Fn(f32, bool) -> bool) -> (Hasil, f32) {
-        let mut p = Pancing::lempar(ikan, 1.0, false);
-        let (mut b, mut lama) = (benih, 0.0);
-        let mut ingatan = std::collections::VecDeque::new();
+    /// Memainkan satu tangkapan. Tiap ketukan meleset paling jauh `goyah` detik dari saat yang tepat.
+    fn mainkan(ikan: &'static Ikan, benih: u64, goyah: f32, kuning: bool) -> (Hasil, f32) {
+        let mut p = Pancing::lempar(ikan, kuning, benih);
+        let tangan = RandGenerator::new();
+        tangan.srand(benih + 1);
+        let (mut lama, mut rencana) = (0.0, None);
         loop {
-            b = b.wrapping_mul(1664525).wrapping_add(1013904223);
-            let acak = (b >> 8) as f32 / (1u32 << 24) as f32;
-            let (tekan, tahan) = match &p.tahap {
-                Tahap::Gigit(_) => (true, true),
-                Tahap::Tarik(t) => {
-                    ingatan.push_back((t.tegang, t.berontak));
-                    let (tegang, berontak) = if ingatan.len() > telat { ingatan.pop_front().unwrap() } else { (0.3, false) };
-                    (false, cara(tegang, berontak))
-                }
-                _ => (false, false),
+            let ketuk = match &p.tahap {
+                Tahap::Gigit(_) => true,
+                Tahap::Tarik(t) => t.giliran().is_some_and(|b| {
+                    let (_, kapan) = *rencana
+                        .filter(|r: &(f32, f32)| r.0 == b.saat)
+                        .get_or_insert_with(|| (b.saat, b.saat + tangan.gen_range(-goyah, goyah)));
+                    rencana = Some((b.saat, kapan));
+                    t.umur >= kapan
+                }),
+                _ => false,
             };
-            if let Some(h) = p.maju(1.0 / 60.0, tekan, tahan, acak) {
+            if let Some(h) = p.maju(1.0 / 60.0, ketuk) {
                 return (h, lama);
             }
             lama += 1.0 / 60.0;
-            assert!(lama < 90.0, "tidak pernah selesai");
+            assert!(lama < 60.0, "tidak pernah selesai");
         }
     }
 
-    /// Persentase dapat dan lama rata-rata dari 400 percobaan.
-    fn peluang(ikan: &'static Ikan, telat: usize, batas: f32) -> (f32, f32) {
-        let hasil: Vec<_> = (0..400).map(|b| mainkan(ikan, b * 7919, telat, |t, br| !br && t < batas)).collect();
-        let dapat = hasil.iter().filter(|h| h.0 == Hasil::Dapat).count() as f32 / 4.0;
+    fn peluang(ikan: &'static Ikan, goyah: f32, kuning: bool) -> (f32, f32) {
+        let hasil: Vec<_> = (0..400).map(|b| mainkan(ikan, b * 7919, goyah, kuning)).collect();
+        let dapat = hasil.iter().filter(|h| matches!(h.0, Hasil::Dapat { .. })).count() as f32 / 4.0;
         (dapat, hasil.iter().map(|h| h.1).sum::<f32>() / 400.0)
     }
 
-    /// Reaksi 0,25 detik: hati-hati hampir selalu dapat, serakah sering putus di ikan besar.
+    /// Pemain santai hampir selalu dapat. Yang asal ketuk masih dapat ikan kecil, jarang ikan besar.
     #[test]
     fn tingkat_kesulitan() {
         for ikan in &IKAN {
-            let (hati, serakah) = (peluang(ikan, 15, 0.5), peluang(ikan, 15, 0.8));
-            println!("{:?}: hati-hati {:.0}% {:.1} dtk, serakah {:.0}% {:.1} dtk", ikan.barang, hati.0, hati.1, serakah.0, serakah.1);
-            assert!(hati.0 >= 85.0, "{:?} terlalu susah: {hati:?}", ikan.barang);
-            assert!(hati.1 < 25.0, "{:?} terlalu lama: {hati:?}", ikan.barang);
+            let (santai, asal) = (peluang(ikan, 0.25, false), peluang(ikan, 0.5, false));
+            let kuning = peluang(ikan, 0.5, true);
+            println!("{:?}: santai {:.0}% {:.1} dtk, asal {:.0}%, asal joran kuning {:.0}%", ikan.barang, santai.0, santai.1, asal.0, kuning.0);
+            assert!(santai.0 >= 97.0, "{:?} terlalu susah: {santai:?}", ikan.barang);
+            assert!(santai.1 < 14.0, "{:?} terlalu lama: {santai:?}", ikan.barang);
+            assert!(kuning.0 >= asal.0, "joran kuning tidak membantu {:?}", ikan.barang);
             if ikan.kuat >= 0.7 {
-                assert!(serakah.0 <= 60.0, "{:?} terlalu gampang: {serakah:?}", ikan.barang);
+                assert!(asal.0 <= 60.0, "{:?} terlalu gampang: {asal:?}", ikan.barang);
             }
         }
     }
 
     #[test]
-    fn menahan_terus_memutus_senar_ikan_kuat() {
-        for ikan in IKAN.iter().filter(|i| i.kuat >= 0.4) {
-            for benih in 0..50 {
-                assert_eq!(mainkan(ikan, benih, 0, |_, _| true).0, Hasil::Putus);
-            }
+    fn tepat_semua_bermutu_penuh_dan_dibiarkan_lepas() {
+        for ikan in &IKAN {
+            assert_eq!(mainkan(ikan, 5, 0.01, false).0, Hasil::Dapat { mutu: 1.0 });
+            assert_eq!(mainkan(ikan, 5, 0.0, false).0, Hasil::Dapat { mutu: 1.0 });
         }
+        let mut p = Pancing::lempar(&IKAN[3], false, 1);
+        while !matches!(p.tahap, Tahap::Gigit(_)) {
+            assert_eq!(p.maju(0.02, true), None, "ketukan sebelum digigit tidak boleh menghukum");
+        }
+        p.maju(0.02, true);
+        assert_eq!((0..2000).find_map(|_| p.maju(0.02, false)), Some(Hasil::Lepas));
     }
 
     #[test]
-    fn dibiarkan_ikan_lepas_dan_sentak_harus_tepat() {
-        assert_eq!(mainkan(&IKAN[3], 1, 0, |_, _| false).0, Hasil::Lepas);
-        let mut p = Pancing::lempar(&IKAN[0], 1.0, false);
-        p.maju(0.5, false, false, 0.0);
-        assert_eq!(p.maju(0.1, true, true, 0.0), Some(Hasil::TerlaluCepat));
+    fn mengetuk_terus_menerus_tidak_berhasil() {
+        for ikan in IKAN.iter().filter(|i| i.kuat >= 0.2) {
+            let mut p = Pancing::lempar(ikan, false, 3);
+            assert_eq!((0..2000).find_map(|i| p.maju(0.02, i % 5 == 0)), Some(Hasil::Lepas));
+        }
+    }
+
+    /// Bulatan yang tampil bersamaan tidak boleh bertumpuk.
+    #[test]
+    fn bulatan_berurutan_berjauhan() {
+        for benih in 0..300 {
+            let acak = RandGenerator::new();
+            acak.srand(benih);
+            let t = Tarikan::baru(1.0, false, &acak);
+            for (i, b) in t.bulatan.iter().enumerate() {
+                assert!(b.letak.abs().max_element() <= 1.0);
+                for c in &t.bulatan[i + 1..(i + 3).min(t.bulatan.len())] {
+                    assert!((b.letak - c.letak).abs().max_element() > 0.6);
+                }
+            }
+        }
     }
 
     #[test]

@@ -6,6 +6,7 @@ pub enum Ambil {
     Simpanan = 0,
     Bareng = 1,
     Nama = 2,
+    Suara = 3,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -18,6 +19,9 @@ mod asli {
         pub fn minta_nama(teks: *const u8, panjang: usize);
         pub fn bareng_buka();
         pub fn bareng_kabar(teks: *const u8, panjang: usize);
+        pub fn bunyi(nama: *const u8, panjang: usize, nada: f32, keras: f32);
+        pub fn suasana(air: f32, malam: f32, musik: u32);
+        pub fn atur_suara(pilihan: u32);
     }
 }
 
@@ -32,6 +36,9 @@ mod asli {
     pub unsafe fn minta_nama(_: *const u8, _: usize) {}
     pub unsafe fn bareng_buka() {}
     pub unsafe fn bareng_kabar(_: *const u8, _: usize) {}
+    pub unsafe fn bunyi(_: *const u8, _: usize, _: f32, _: f32) {}
+    pub unsafe fn suasana(_: f32, _: f32, _: u32) {}
+    pub unsafe fn atur_suara(_: u32) {}
 }
 
 pub fn kampung_siap() {
@@ -48,6 +55,17 @@ pub fn bareng_buka() {
 }
 pub fn bareng_kabar(teks: &str) {
     unsafe { asli::bareng_kabar(teks.as_ptr(), teks.len()) }
+}
+pub fn bunyi(nama: &str, nada: f32, keras: f32) {
+    unsafe { asli::bunyi(nama.as_ptr(), nama.len(), nada, keras) }
+}
+/// `air` dan `malam` 0 sampai 1. `musik` 1 = kampung, 2 = malam dan cerita.
+pub fn suasana(air: f32, malam: f32, musik: u32) {
+    unsafe { asli::suasana(air, malam, musik) }
+}
+/// 0 = semua bunyi, 1 = tanpa musik, 2 = senyap.
+pub fn atur_suara(pilihan: u32) {
+    unsafe { asli::atur_suara(pilihan) }
 }
 
 pub fn ambil(jenis: Ambil) -> Option<String> {

@@ -34,6 +34,7 @@
     () => { try { return localStorage.getItem(KUNCI) || ''; } catch { return ''; } },
     () => window.bareng.keadaan(),
     () => { const n = namaBaru; namaBaru = ''; return n; },
+    () => String(window.suara.pilihan()),
   ];
   Object.assign(importObject.env, {
     kampung_siap() {
@@ -54,6 +55,9 @@
       buka(formNama);
       formNama.nama.focus();
     },
+    bunyi(ptr, len, nada, keras) { window.suara.bunyi(teks(ptr, len), nada, keras); },
+    suasana(air, malam, musik) { window.suara.suasana(air, malam, musik); },
+    atur_suara(n) { window.suara.atur(n); },
     bareng_buka() { window.bareng.buka(); },
     bareng_kabar(ptr, len) { window.bareng.kabar(teks(ptr, len)); },
   });

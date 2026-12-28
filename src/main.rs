@@ -10,6 +10,7 @@ mod pemain;
 mod permainan;
 mod peta;
 mod rupa;
+mod suara;
 mod tampilan;
 mod warga;
 mod web;

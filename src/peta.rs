@@ -207,6 +207,17 @@ impl Kampung {
         })
     }
 
+    /// Sedekat apa ke sungai: 1 di tepi air, 0 kalau jauh.
+    pub fn dekat_air(&self, p: Vec2) -> f32 {
+        let basah = |r: i32| (0..8).any(|a| sel(&self.pijakan, p + Vec2::from_angle(a as f32 * 0.785) * r as f32) == b'~');
+        (1..=8).find(|&r| basah(r)).map_or(0.0, |r| 1.0 - (r - 1) as f32 / 8.0)
+    }
+
+    /// Berdiri di atas papan titian: ada air di dua sisi atau lebih.
+    pub fn di_titian(&self, p: Vec2) -> bool {
+        [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y].iter().filter(|&&a| sel(&self.pijakan, p + a * 1.1) == b'~').count() >= 2
+    }
+
     /// Badan tokoh dianggap kotak kecil di sekitar kakinya.
     pub fn bisa_diinjak(&self, p: Vec2) -> bool {
         const R: f32 = 0.18;

@@ -2,27 +2,49 @@
 
 ![Logo DESARIA](seni/logo/logo.svg)
 
-Game simulasi kehidupan kampung tepi sungai, terinspirasi dari Kalimantan Selatan. Isometrik 2D, dimainkan di browser HP maupun PC.
+Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang setelah Abah meninggal, lalu memancing, berkebun, dan berdagang untuk melunasi utangnya ke bekas sahabatnya.
 
-Dibuat dengan Rust, [Macroquad](https://macroquad.rs), dan WebAssembly.
+**[Main di browser](https://hafidzzilhamm.github.io/Desaria/)**, di HP maupun PC. Tidak perlu memasang apa pun.
 
-## Yang sudah ada
+| | |
+|---|---|
+| ![Kampung di siang hari](cuplikan/kampung.jpg) | ![Memancing dengan mengetuk bulatan](cuplikan/mancing.gif) |
+| ![Lukisan pembuka cerita](cuplikan/cerita.jpg) | ![Kampung di malam hari](cuplikan/malam.jpg) |
 
-- Cerita utama: prolog, lima bab, dan epilog. Pulang ke kampung untuk melunasi utang Abah ke bekas sahabatnya
+## Isi game
+
+- Cerita utama: prolog, lima bab, dan epilog, dengan lima lukisan
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
-- Rumah Abah bisa diperbaiki tiga tahap. Tiap tahap menambah energi
-- Pasar terapung yang buka tiap pagi setelah cerita tamat
-- Kampung tepi sungai: rumah keluarga, warung, rumah Bubungan Tinggi, titian, jukung, kebun
-- Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
-- Memancing enam jenis ikan sungai, beda peluang siang dan malam
+- Memancing enam jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
 - Berkebun cabai, terong, dan jagung
 - Warung untuk menjual hasil dan membeli bibit atau makanan
-- Empat warga dengan obrolannya masing-masing
-- Energi, jam, malam hari, dan tidur. Satu hari lamanya 12 menit
-- Permainan tersimpan otomatis di browser
+- Pasar terapung yang buka tiap pagi setelah cerita tamat
+- Rumah Abah bisa diperbaiki tiga tahap. Tiap tahap menambah energi
+- Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
 - Main bareng sampai 8 orang lewat kode kampung
+- Musik petikan senar dan suling, suara sungai, burung, dan jangkrik
+- Satu hari lamanya 5 menit. Permainan tersimpan otomatis di browser
 
-## Menjalankan
+## Tombol
+
+| | HP | PC |
+|---|---|---|
+| Berjalan | geser jari | `WASD`, panah, atau geser tetikus |
+| Aksi | tombol kanan bawah | `E` |
+| Memancing | ketuk bulatan | klik bulatan, `E`, atau spasi |
+| Catatan dan suara | ketuk papan tujuan | `C` |
+| Bakul, main bareng, menyapa, ganti bibit | tombol di layar | `B`, `M`, `T`, `Q` |
+
+## Cara dibuat
+
+Rust, [Macroquad](https://macroquad.rs), dan WebAssembly, ditambah HTML, CSS, dan JavaScript untuk halamannya.
+
+- **Gambar dari kode.** Bangunan, orang, ikan, dan lukisan ditulis sebagai SVG di `seni/`, lalu dirakit menjadi satu lembar gambar. Tokoh disusun dari lapisan rambut, baju, dan badan yang warnanya diatur saat bermain.
+- **Suara dari kode.** `seni/suara.py` menghitung petikan senar, suling, babun, dan gong, lalu menyusun lagunya.
+- **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, dan sapaan. Kebun, uang, dan hari tetap milik masing-masing.
+- **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki.
+
+## Menjalankan sendiri
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -30,22 +52,14 @@ rustup target add wasm32-unknown-unknown
 python3 -m http.server -d docs
 ```
 
-Lalu buka `http://localhost:8000`. `cargo test` memeriksa aturan kebun, warung, simpanan, cerita bisa ditamatkan, tingkat kesulitan memancing, dan apakah semua tempat penting bisa dicapai.
-
-Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul, `C` catatan, `M` main bareng, `T` menyapa.
-
-## Cara kerja main bareng
-
-Tidak ada server game. Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya dipakai untuk mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, dan sapaan. Kebun, uang, dan hari tetap milik masing-masing.
-
-## Isi folder
+Lalu buka `http://localhost:8000`.
 
 | Folder | Isi |
 |---|---|
 | `src/` | Kode game. Naskah cerita dan permintaan warga ada di `cerita.rs` |
-| `seni/` | Pembuat gambar. `peta.js` mengatur letak semua benda, `lukisan.js` berisi lukisan cerita, `logo/` berisi logo SVG |
+| `seni/` | Pembuat gambar dan suara. `peta.js` mengatur letak semua benda, `lukisan.js` berisi lukisan cerita, `logo/` berisi logo SVG |
 | `aset/` | Hasil dari `node seni/bangun.js` (butuh Playwright, Python, dan Pillow) |
-| `web/` | Halaman HTML |
+| `web/` | Halaman HTML. `web/suara/` hasil dari `python3 seni/suara.py` (butuh numpy dan ffmpeg) |
 | `docs/` | Hasil akhir untuk GitHub Pages |
 
 ## Lisensi pihak lain

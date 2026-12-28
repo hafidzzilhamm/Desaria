@@ -6,7 +6,7 @@ use crate::cerita::{BAB, LANGKAH, PERMINTAAN};
 use crate::dunia::{Dunia, Isi, Minta, DAGANGAN, PERBAIKAN, TANAMAN};
 use crate::efek::lenting;
 use crate::gambar::{tekstur, Atlas};
-use crate::mancing::Tarikan;
+use crate::mancing::{Nilai, Tarikan, WAKTU_GIGIT};
 use crate::pemain::Pemain;
 use crate::rupa::{Rupa, WARNA_KAIN};
 use macroquad::prelude::*;
@@ -61,6 +61,33 @@ pub fn tombol_judul(n: usize, jumlah: usize) -> Rect {
     let (l, t) = (210.0 * s, 50.0 * s);
     let bawah = screen_height() - 34.0 * s - (jumlah - n) as f32 * (t + 16.0) + 16.0;
     Rect::new((screen_width() - l) / 2.0, bawah, l, t)
+}
+
+/// Papan kecil di atas selama menarik ikan. Di layar berdiri letaknya di bawah papan hari.
+fn papan_tarikan() -> Rect {
+    let s = skala();
+    let y = if screen_width() > screen_height() { 0.0 } else { 98.0 * s };
+    Rect::new(screen_width() / 2.0 - 125.0 * s, TEPI + y, 250.0 * s, 44.0 * s)
+}
+
+/// Titik tengah dan jari-jari satu bulatan di layar.
+pub fn letak_bulatan(letak: Vec2) -> (Vec2, f32) {
+    let (l, t, s) = (screen_width(), screen_height(), skala());
+    let r = 35.0 * s;
+    let (atas, bawah) = (papan_tarikan().bottom() + r + 14.0, t - r - 26.0 * s);
+    let setengah = vec2((l / 2.0 - r - 18.0).min(230.0 * s), ((bawah - atas) / 2.0).min(180.0 * s));
+    (vec2(l / 2.0, (atas + bawah) / 2.0) + letak * setengah, r)
+}
+
+/// Tombol suara di dalam papan catatan.
+pub fn tombol_suara_catatan() -> Rect {
+    let (k, s) = papan_catatan();
+    Rect::new(k.right() - 54.0 * s, k.y + 12.0 * s, 38.0 * s, 38.0 * s)
+}
+fn papan_catatan() -> (Rect, f32) {
+    let s = skala().min((screen_height() - 24.0) / 372.0);
+    let l = (430.0 * s).min(screen_width() - 28.0);
+    (Rect::new((screen_width() - l) / 2.0, (screen_height() - 360.0 * s) / 2.0, l, 360.0 * s), s)
 }
 
 /// Papan tujuan di bawah papan hari. Tingginya mengikuti panjang tulisan.
@@ -232,7 +259,14 @@ impl Tampilan {
         draw_triangle(c + vec2(arah, 0.0), c + vec2(-arah, -a * 1.2), c + vec2(-arah, a * 1.2), ULIN);
     }
 
-    pub fn judul(&self, tombol: &[&str]) {
+    /// 0 = semua bunyi, 1 = tanpa musik, 2 = senyap.
+    fn tombol_suara(&self, k: Rect, suara: u32, atlas: &Atlas) {
+        self.tombol(k, "", 1.0, false);
+        atlas.gambar(["suara", "suaraSaja", "senyap"][suara as usize], k.center(), k.w / 48.0, WHITE);
+    }
+
+    pub fn judul(&self, tombol: &[&str], suara: u32, atlas: &Atlas) {
+        self.tombol_suara(tombol_bakul(), suara, atlas);
         let (l, t) = (screen_width(), screen_height());
         let lebar = (l * 0.86).min(t * 0.95).min(640.0);
         let tinggi = lebar * self.logo.height() / self.logo.width();
@@ -495,14 +529,14 @@ impl Tampilan {
     }
 
     /// Catatan: cerita sampai mana, sisa utang, dan permintaan warga.
-    pub fn catatan(&self, d: &Dunia, atlas: &Atlas) {
-        let s = skala().min((screen_height() - 24.0) / 372.0);
-        let l = (430.0 * s).min(screen_width() - 28.0);
-        let k = Rect::new((screen_width() - l) / 2.0, (screen_height() - 360.0 * s) / 2.0, l, 360.0 * s);
+    pub fn catatan(&self, d: &Dunia, suara: u32, atlas: &Atlas) {
+        let (k, s) = papan_catatan();
+        let l = k.w;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k, 1.0);
         let x = k.x + 18.0 * s;
         atlas.gambar("buku", vec2(x + 12.0 * s, k.y + 30.0 * s), 0.9 * s, WHITE);
+        self.tombol_suara(tombol_suara_catatan(), suara, atlas);
         let judul = match d.bab() {
             0 => "Prolog: Pulang".to_string(),
             n if n < BAB.len() => format!("Bab {n}: {}", BAB[n]),
@@ -629,29 +663,79 @@ impl Tampilan {
         self.papan_teks(teks, screen_width() / 2.0, y, 16.0, a);
     }
 
-    pub fn sentak(&self, kepala: Vec2, umur: f32) {
-        self.papan_teks("Sentak!", kepala.x, kepala.y - 26.0, 22.0 * lenting(umur / 0.15).max(0.3), 1.0);
-    }
-
-    /// Batang tegangan senar dan jarak ikan.
-    pub fn tarikan(&self, t: &Tarikan) {
+    /// Umpan dimakan: ajakan mengetuk, dengan sisa waktunya.
+    pub fn gigit(&self, kepala: Vec2, sisa: f32) {
+        let umur = WAKTU_GIGIT - sisa;
         let s = skala();
-        let lebar = (330.0 * s).min(screen_width() - 40.0);
-        let k = Rect::new((screen_width() - lebar) / 2.0, screen_height() - 132.0 * s, lebar, 104.0 * s);
-        self.papan(k, 1.0);
-        let teks = if t.berontak { "Ikan berontak!" } else { "Tahan untuk menarik" };
-        self.tulis(teks, k.center().x, k.y + 18.0 * s, 16.0 * s, 0.5, if t.berontak { BATA } else { ULIN });
-
-        let (kiri, l) = (k.x + 76.0 * s, k.w - 92.0 * s);
-        self.tulis("Senar", k.x + 13.0 * s, k.y + 47.0 * s, 14.0 * s, 0.0, ULIN);
-        let warna = if t.tegang > 0.78 { BATA } else if t.tegang > 0.5 { KUNYIT } else { DAUN };
-        let getar = if t.tegang > 0.78 { (get_time() as f32 * 50.0).sin() * 1.5 } else { 0.0 };
-        self.batang(Rect::new(kiri + getar, k.y + 40.0 * s, l, 13.0 * s), t.tegang, warna);
-        self.tulis("Ikan", k.x + 13.0 * s, k.y + 77.0 * s, 14.0 * s, 0.0, ULIN);
-        self.batang(Rect::new(kiri, k.y + 70.0 * s, l, 13.0 * s), t.maju, SUNGAI);
+        self.papan_teks("Ketuk!", kepala.x, kepala.y - 26.0 * s, 24.0 * s * lenting(umur / 0.15).max(0.3), 1.0);
+        let l = 76.0 * s;
+        self.batang(Rect::new(kepala.x - l / 2.0, kepala.y + 8.0 * s, l, 6.0 * s), sisa / WAKTU_GIGIT, KUNYIT);
     }
 
-    pub fn tangkapan(&self, b: Barang, ukuran: f32, rekor: bool, umur: f32, atlas: &Atlas) {
+    /// Bulatan yang harus diketuk, sisa pelampung, dan sejauh mana ikannya terangkat.
+    pub fn tarikan(&self, t: &Tarikan, petunjuk: bool, atlas: &Atlas) {
+        let (l, s) = (screen_width(), skala());
+        draw_rectangle(0.0, 0.0, l, screen_height(), alfa(ULIN, 0.32 * (t.umur * 4.0).min(1.0)));
+
+        let k = papan_tarikan();
+        self.papan(k, 1.0);
+        self.batang(Rect::new(k.x + 14.0 * s, k.y + 17.0 * s, k.w - 128.0 * s, 11.0 * s), t.selesai(), SUNGAI);
+        for i in 0..t.nyawa {
+            atlas.gambar("pelampung", vec2(k.right() - (18.0 + i as f32 * 23.0) * s, k.y + 30.0 * s), 1.1 * s, WHITE);
+        }
+
+        let tampak = |i: usize| t.bulatan.get(i).filter(|b| t.umur >= b.saat - t.muncul);
+        let giliran = t.bulatan.iter().position(|b| b.nilai.is_none()).unwrap_or(usize::MAX);
+        for i in 1..t.bulatan.len() {
+            // Tali ke bulatan berikutnya supaya mata tahu harus ke mana
+            if let (Some(a), Some(b), true) = (tampak(i - 1), tampak(i), i > giliran) {
+                let ((p, r), (q, _)) = (letak_bulatan(a.letak), letak_bulatan(b.letak));
+                let arah = (q - p).normalize_or_zero() * r;
+                let (p, q) = (p + arah, q - arah);
+                draw_line(p.x, p.y, q.x, q.y, 3.0 * s, alfa(BERAS, 0.7));
+            }
+        }
+        for i in (0..t.bulatan.len()).rev() {
+            let Some(b) = tampak(i) else { continue };
+            let (p, r) = letak_bulatan(b.letak);
+            let bulat = |r: f32, c: Color| draw_poly(p.x, p.y, 40, r, 0.0, c);
+            let cincin = |r: f32, tebal: f32, c: Color| draw_poly_lines(p.x, p.y, 48, r, 0.0, tebal, c);
+            let Some((nilai, kapan)) = b.nilai else {
+                let sisa = (b.saat - t.umur) / t.muncul;
+                let a = ((1.0 - sisa) * t.muncul / 0.18).clamp(0.0, 1.0);
+                bulat(r + 3.0 * s, alfa(ULIN, a));
+                bulat(r, alfa(if i == giliran { KUNYIT } else { BERAS }, a));
+                self.tulis(&(i + 1).to_string(), p.x, p.y, 26.0 * s, 0.5, alfa(ULIN, a));
+                let r = r * (1.0 + 1.6 * sisa.max(0.0));
+                cincin(r + 1.5 * s, 7.0 * s, alfa(ULIN, a));
+                cincin(r, 4.0 * s, alfa(BERAS, a));
+                continue;
+            };
+            let u = (t.umur - kapan) / 0.45;
+            if u >= 1.0 {
+                continue;
+            }
+            let (teks, warna) = match nilai {
+                Nilai::Pas => ("Pas!", KUNYIT),
+                Nilai::Lumayan => ("Lumayan", BERAS),
+                Nilai::Meleset => ("Meleset", Color::from_hex(0xE27A55)),
+            };
+            if nilai != Nilai::Meleset {
+                bulat(r * (1.0 + 0.2 * u), alfa(warna, 0.6 * (1.0 - u)));
+                cincin(r * (1.0 + 0.9 * u * (2.0 - u)), 5.0 * s * (1.0 - u) + 0.5, alfa(warna, 1.0 - u));
+            }
+            let y = p.y - 16.0 * s * u;
+            for (dx, dy) in [(-1.5, 0.0), (1.5, 0.0), (0.0, -1.5), (0.0, 1.5)] {
+                self.tulis(teks, p.x + dx, y + dy, 20.0 * s, 0.5, alfa(ULIN, 1.0 - u * u));
+            }
+            self.tulis(teks, p.x, y, 20.0 * s, 0.5, alfa(warna, 1.0 - u * u));
+        }
+        if petunjuk {
+            self.papan_teks("Ketuk bulatan waktu cincinnya pas", l / 2.0, screen_height() - 34.0 * s, 15.0, 1.0);
+        }
+    }
+
+    pub fn tangkapan(&self, b: Barang, ukuran: f32, rekor: bool, pas: bool, umur: f32, atlas: &Atlas) {
         let (l, t, s) = (screen_width(), screen_height(), skala());
         draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.35 * (umur * 5.0).min(1.0)));
         let besar = lenting(umur / 0.28);
@@ -665,6 +749,7 @@ impl Tampilan {
         let ket = match (b, rekor) {
             (Barang::Sandal, _) => "Punya siapa, nah?".to_string(),
             (_, true) => format!("{ukuran:.0} cm, paling panjang sejauh ini"),
+            _ if pas => format!("{ukuran:.0} cm, semua ketukan pas"),
             _ => format!("{ukuran:.0} cm"),
         };
         self.tulis(&ket, l / 2.0, k.y + 154.0 * s, 14.0 * s, 0.5, if rekor { BATA } else { ULIN });

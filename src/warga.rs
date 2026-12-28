@@ -73,7 +73,7 @@ pub fn semua() -> Vec<Warga> {
             const {
                 &[
                 o(0, 6, "Baung itu keluarnya malam. Siang hari paling-paling dapat seluang."),
-                o(0, 6, "Makin tegang senarnya, makin cepat iwaknya terangkat. Makin gampang putus juga."),
+                o(0, 6, "Makin kuat iwaknya, makin rapat iramanya. Dengarkan petikan senarnya, jangan cuma dilihat."),
                 o(1, 6, "Patin besar pernah menarik Kai sampai tercebur. Umur enam puluh, malu sekali."),
                 o(2, 2, "Jukung itu seperti orang. Bocornya sedikit, didiamkan, lama-lama tenggelam."),
                 o(3, 4, "Kai ini kebanyakan tahu rahasia orang. Iwak saja yang kada mau bilang apa-apa ke Kai."),
