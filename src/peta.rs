@@ -178,7 +178,7 @@ impl Kampung {
                 && sel(&self.pijakan, q) == b'~'
                 && !self.benda.iter().any(|b| b.mengapung && b.telapak.contains(q))
         };
-        let arah = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.14];
+        let arah = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, std::f32::consts::PI];
         arah.iter().map(|&a| Vec2::from_angle(a).rotate(hadap)).find_map(|a| {
             // Harus berdiri tepat di tepi air, bukan di tengah jalan
             if ![0.5, 0.8, 1.1].iter().any(|&j| sel(&self.pijakan, p + a * j) == b'~') {
