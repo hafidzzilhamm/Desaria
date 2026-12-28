@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>DESARIA</title>
+<meta name="description" content="Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4A2F24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="ikon.png">
+<link rel="apple-touch-icon" href="ikon.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #6F8A3C; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #muat { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 20px; background: #F4E6C8; color: #4A2F24; font: 17px Georgia, serif; text-align: center; transition: opacity .5s; }
+  #muat img { width: min(74vw, 420px); }
+  #muat.selesai { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="glcanvas" tabindex="1"></canvas>
+<div id="muat"><img src="logo.svg" alt="DESARIA"><div id="pesan">Menuju kampung...</div></div>
+<script src="gl.js"></script>
+<script>
+  const muat = document.getElementById('muat'), pesan = document.getElementById('pesan');
+  const gagal = () => { pesan.textContent = 'Game gagal dimuat. Coba muat ulang halaman ini.'; };
+  importObject.env.kampung_siap = () => { muat.classList.add('selesai'); document.getElementById('glcanvas').focus(); };
+  addEventListener('unhandledrejection', gagal);
+  addEventListener('error', gagal);
+  addEventListener('contextmenu', (e) => e.preventDefault());
+  load('desaria.wasm');
+</script>
+</body>
+</html>
