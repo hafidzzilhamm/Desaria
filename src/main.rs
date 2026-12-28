@@ -1,4 +1,5 @@
 mod barang;
+mod bareng;
 mod dunia;
 mod efek;
 mod gambar;
@@ -7,15 +8,12 @@ mod mancing;
 mod pemain;
 mod permainan;
 mod peta;
+mod rupa;
 mod tampilan;
+mod warga;
+mod web;
 
 use macroquad::prelude::*;
-
-#[link(wasm_import_module = "env")]
-#[cfg(target_arch = "wasm32")]
-extern "C" {
-    fn kampung_siap(); // menutup layar muat di index.html
-}
 
 fn pengaturan() -> Conf {
     Conf {
@@ -32,11 +30,7 @@ async fn main() {
     simulate_mouse_with_touch(false);
     rand::srand(macroquad::miniquad::date::now() as u64);
     let mut permainan = permainan::Permainan::baru();
-
-    #[cfg(target_arch = "wasm32")]
-    unsafe {
-        kampung_siap()
-    };
+    web::kampung_siap();
 
     loop {
         // Dibatasi supaya tokoh tidak melompat setelah tab lama ditinggal

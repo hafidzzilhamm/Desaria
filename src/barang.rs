@@ -1,4 +1,5 @@
 //! Semua barang yang bisa masuk bakul, dan sifat ikannya.
+//! Barang baru ditambah di akhir: urutannya dipakai di simpanan pemain.
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Barang {
@@ -40,6 +41,29 @@ impl Barang {
             BibitTerong => "Bibit terong",
             BibitJagung => "Bibit jagung",
         }
+    }
+
+    /// Harga jual di warung, dalam rupiah.
+    pub fn harga(self) -> u32 {
+        match self {
+            Seluang => 2_000,
+            Sapat => 4_000,
+            Papuyu => 7_000,
+            Haruan => 18_000,
+            Baung => 22_000,
+            Patin => 35_000,
+            Sandal => 500,
+            Cabai => 5_000,
+            Terong => 7_000,
+            Jagung => 9_000,
+            BibitCabai => 3_000,
+            BibitTerong => 4_000,
+            BibitJagung => 5_000,
+        }
+    }
+
+    pub fn bibit(self) -> bool {
+        matches!(self, BibitCabai | BibitTerong | BibitJagung)
     }
 
     /// Nama gambarnya di atlas.

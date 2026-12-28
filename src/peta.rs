@@ -255,44 +255,49 @@ impl Kampung {
         }
     }
 
-    /// Menggambar benda dari belakang ke depan, tokoh diselipkan di urutannya.
+    /// Menggambar benda dari belakang ke depan, orang diselipkan di urutannya.
+    /// Benda yang menutupi `aku` menjadi tembus pandang.
     pub fn gambar_benda(
         &mut self,
         kamera: &Kamera,
         atlas: &Atlas,
-        tokoh: Option<&Pemain>,
-        gambar_tokoh: &Texture2D,
+        orang: &mut Vec<&Pemain>,
+        aku: Option<&Pemain>,
+        lembar: &Texture2D,
         dt: f32,
     ) {
         let z = kamera.zoom();
         let layar = Rect::new(0.0, 0.0, screen_width(), screen_height());
-        let kaki = tokoh.map(|t| kamera.ke_layar(iso(t.posisi)));
-        let mut belum = tokoh;
+        // Yang paling depan di awal, supaya bisa diambil dari belakang daftar
+        orang.sort_by(|a, b| (b.posisi.x + b.posisi.y).total_cmp(&(a.posisi.x + a.posisi.y)));
 
         for b in &mut self.benda {
             let Some(g) = &b.gambar else { continue };
             let mut titik = kamera.ke_layar(iso(b.posisi));
-            let p = titik - g.jangkar * z;
-            let ukuran = g.ukuran * z;
-            let kotak = Rect::new(p.x, p.y, ukuran.x, ukuran.y);
+            let sudut = titik - g.jangkar * z;
+            let kotak = Rect::new(sudut.x, sudut.y, g.ukuran.x * z, g.ukuran.y * z);
             if !kotak.overlaps(&layar) {
                 continue;
             }
 
-            let mut menutupi = false;
-            if let (Some(t), Some(kaki)) = (tokoh, kaki) {
+            let tertutup = |p: &Pemain| {
+                let kaki = kamera.ke_layar(iso(p.posisi));
                 let badan = Rect::new(kaki.x - 12.0 * z, kaki.y - 60.0 * z, 24.0 * z, 60.0 * z);
-                if kotak.overlaps(&badan) && b.di_depan(t.posisi) {
-                    if let Some(t) = belum.take() {
-                        t.gambar(gambar_tokoh, kaki, z);
-                    }
-                    let dada = kaki - vec2(0.0, 30.0 * z);
-                    menutupi = ukuran.y > 70.0 * z
-                        && dada.x > kotak.x + ukuran.x * 0.12
-                        && dada.x < kotak.right() - ukuran.x * 0.12
-                        && dada.y > kotak.y + ukuran.y * 0.1;
+                kotak.overlaps(&badan) && b.di_depan(p.posisi)
+            };
+            if let Some(n) = orang.iter().position(|p| tertutup(p)) {
+                for p in orang.drain(n..).rev() {
+                    p.gambar(lembar, kamera.ke_layar(iso(p.posisi)), z);
                 }
             }
+            let menutupi = aku.is_some_and(|p| {
+                let dada = kamera.ke_layar(iso(p.posisi)) - vec2(0.0, 30.0 * z);
+                kotak.h > 70.0 * z
+                    && dada.x > kotak.x + kotak.w * 0.12
+                    && dada.x < kotak.right() - kotak.w * 0.12
+                    && dada.y > kotak.y + kotak.h * 0.1
+                    && tertutup(p)
+            });
             let tujuan = if menutupi { 1.0 } else { 0.0 };
             b.pudar += (tujuan - b.pudar) * (1.0 - (-9.0 * dt).exp());
 
@@ -302,8 +307,8 @@ impl Kampung {
             let warna = Color::new(1.0, 1.0, 1.0, 1.0 - b.pudar * 0.6);
             atlas.gambar_potongan(g, titik, z, warna);
         }
-        if let (Some(t), Some(kaki)) = (belum, kaki) {
-            t.gambar(gambar_tokoh, kaki, z);
+        for p in orang.drain(..).rev() {
+            p.gambar(lembar, kamera.ke_layar(iso(p.posisi)), z);
         }
     }
 }

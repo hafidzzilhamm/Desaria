@@ -15,20 +15,54 @@
   #muat { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 20px; background: #F4E6C8; color: #4A2F24; font: 17px Georgia, serif; text-align: center; transition: opacity .5s; }
   #muat img { width: min(74vw, 420px); }
   #muat.selesai { opacity: 0; pointer-events: none; }
+  @font-face { font-family: Averia; src: url(huruf.ttf); font-display: swap; }
+  #kertas { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 14px; overflow: auto; background: rgb(74 47 36 / .5); color: #4A2F24; font: 16px/1.45 Averia, Georgia, serif; }
+  #kertas[hidden], #kertas [hidden] { display: none; }
+  #kertas form { box-sizing: border-box; width: min(100%, 350px); padding: 18px; background: #F4E6C8; border: 3px solid #4A2F24; border-bottom-width: 6px; box-shadow: inset 0 -5px #E3A32B; }
+  #kertas h2 { margin: 0 0 8px; font-size: 21px; }
+  #kertas p { margin: 0 0 12px; }
+  #kertas input { box-sizing: border-box; width: 100%; padding: 10px; font: 20px Averia, Georgia, serif; color: inherit; background: #FFF9EA; border: 2px solid #4A2F24; border-radius: 0; }
+  #kode { text-transform: uppercase; letter-spacing: .25em; text-align: center; }
+  #kertas button { padding: 10px 14px; margin: 10px 6px 4px 0; font: 16px Averia, Georgia, serif; color: inherit; background: #FFF9EA; border: 2px solid #4A2F24; border-radius: 0; cursor: pointer; }
+  #kertas button.utama { background: #E3A32B; }
+  #kertas :is(input, button):focus-visible { outline: 3px solid #3F7470; outline-offset: 2px; }
+  #info-bareng { min-height: 1.45em; overflow-wrap: anywhere; color: #8E3D20; }
+  #kode-kampung { display: block; font-size: 34px; letter-spacing: .2em; }
+  form[data-nyala="true"] .mati, form:not([data-nyala="true"]) .nyala { display: none; }
+  form.sibuk button:not([data-tutup]) { opacity: .5; pointer-events: none; }
 </style>
 </head>
 <body>
 <canvas id="glcanvas" tabindex="1"></canvas>
 <div id="muat"><img src="logo.svg" alt="DESARIA"><div id="pesan">Menuju kampung...</div></div>
+<div id="kertas" hidden>
+  <form id="form-nama" autocomplete="off">
+    <h2><label for="nama">Siapa namamu?</label></h2>
+    <input id="nama" name="nama" maxlength="12" required pattern="[A-Za-z0-9' \-]+" title="Huruf, angka, spasi, atau tanda hubung">
+    <button class="utama">Simpan</button><button type="button" data-tutup>Batal</button>
+  </form>
+  <form id="form-bareng" autocomplete="off">
+    <h2>Main bareng</h2>
+    <div class="mati">
+      <p>Buka kampungmu lalu bagikan kodenya, atau masuk ke kampung teman. Paling banyak 8 orang.</p>
+      <button type="button" class="utama" id="buka-kampung">Buka kampungku</button>
+      <p style="margin-top:14px"><label for="kode">Punya kode dari teman?</label></p>
+      <input id="kode" maxlength="5" autocapitalize="characters" spellcheck="false">
+      <button class="utama">Masuk</button>
+    </div>
+    <div class="nyala">
+      <p>Kode kampung <strong id="kode-kampung"></strong></p>
+      <button type="button" class="utama" id="salin-tautan">Salin tautan</button>
+      <button type="button" id="keluar-kampung">Keluar</button>
+    </div>
+    <p id="info-bareng" role="status"></p>
+    <p class="mati" style="font-size:13px">Sambungannya langsung antar perangkat, jadi alamat internetmu bisa terlihat oleh teman sekampung. Mainlah dengan orang yang kamu kenal.</p>
+    <button type="button" data-tutup>Tutup</button>
+  </form>
+</div>
 <script src="gl.js"></script>
-<script>
-  const muat = document.getElementById('muat'), pesan = document.getElementById('pesan');
-  const gagal = () => { pesan.textContent = 'Game gagal dimuat. Coba muat ulang halaman ini.'; };
-  importObject.env.kampung_siap = () => { muat.classList.add('selesai'); document.getElementById('glcanvas').focus(); };
-  addEventListener('unhandledrejection', gagal);
-  addEventListener('error', gagal);
-  addEventListener('contextmenu', (e) => e.preventDefault());
-  load('desaria.wasm');
-</script>
+<script src="bareng.js"></script>
+<script src="jembatan.js"></script>
+<script>load('desaria.wasm');</script>
 </body>
 </html>

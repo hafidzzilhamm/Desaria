@@ -8,15 +8,17 @@ Dibuat dengan Rust, [Macroquad](https://macroquad.rs), dan WebAssembly.
 
 ## Yang sudah ada
 
-- Kampung kecil: rumah keluarga, warung, rumah Bubungan Tinggi, titian, jukung, kebun
-- Tokoh yang bisa berjalan, digambar berlapis (badan, baju, rambut)
-- Kontrol geser jari atau tetikus, WASD, dan tombol panah
-
-- Memancing: enam jenis ikan sungai, beda peluang siang dan malam
-- Berkebun: cabai, terong, dan jagung, disiram tiap hari sampai panen
+- Kampung tepi sungai: rumah keluarga, warung, rumah Bubungan Tinggi, titian, jukung, kebun
+- Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
+- Memancing enam jenis ikan sungai, beda peluang siang dan malam
+- Berkebun cabai, terong, dan jagung
+- Warung untuk menjual hasil dan membeli bibit atau makanan
+- Empat warga dengan obrolannya masing-masing
 - Energi, jam, malam hari, dan tidur. Satu hari lamanya 12 menit
+- Permainan tersimpan otomatis di browser
+- Main bareng sampai 8 orang lewat kode kampung
 
-Warung, warga, simpan permainan, dan cerita masih dikerjakan.
+Cerita utama, side quest, dan perbaikan rumah masih dikerjakan.
 
 ## Menjalankan
 
@@ -26,9 +28,13 @@ rustup target add wasm32-unknown-unknown
 python3 -m http.server -d docs
 ```
 
-Lalu buka `http://localhost:8000`. `cargo test` memeriksa aturan kebun, energi, memancing, dan apakah semua tempat penting bisa dicapai.
+Lalu buka `http://localhost:8000`. `cargo test` memeriksa aturan kebun, warung, simpanan, tingkat kesulitan memancing, dan apakah semua tempat penting bisa dicapai.
 
-Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul.
+Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul, `M` main bareng, `T` menyapa.
+
+## Cara kerja main bareng
+
+Tidak ada server game. Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya dipakai untuk mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, dan sapaan. Kebun, uang, dan hari tetap milik masing-masing.
 
 ## Isi folder
 
@@ -44,3 +50,4 @@ Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul.
 
 - Huruf Averia Serif Libre: SIL Open Font License, lihat `aset/huruf-lisensi.txt`
 - `web/gl.js` dari miniquad: MIT / Apache-2.0
+- `web/peerjs.min.js` dari PeerJS: MIT

@@ -1,10 +1,13 @@
 //! Papan, tombol, dan tulisan di atas permainan.
 
+use crate::bareng::{Bareng, SAPAAN};
 use crate::barang::{Barang, SEMUA};
-use crate::dunia::{Dunia, ENERGI_PENUH, TANAMAN};
+use crate::dunia::{Dunia, Isi, DAGANGAN, ENERGI_PENUH, TANAMAN};
 use crate::efek::lenting;
 use crate::gambar::{tekstur, Atlas};
 use crate::mancing::Tarikan;
+use crate::pemain::Pemain;
+use crate::rupa::{Rupa, WARNA_KAIN};
 use macroquad::prelude::*;
 
 pub const ULIN: Color = Color::new(0.290, 0.184, 0.141, 1.0);
@@ -35,6 +38,106 @@ pub fn tombol_bibit() -> Rect {
 pub fn tombol_bakul() -> Rect {
     let s = 54.0 * skala();
     Rect::new(screen_width() - s - TEPI, TEPI, s, s)
+}
+
+fn di_bawah(k: Rect) -> Rect {
+    Rect::new(k.x, k.bottom() + 16.0, k.w, k.h)
+}
+pub fn tombol_bareng() -> Rect {
+    di_bawah(tombol_bakul())
+}
+pub fn tombol_sapa() -> Rect {
+    di_bawah(tombol_bareng())
+}
+pub fn pilihan_sapa(n: usize) -> Rect {
+    let (s, k) = (skala(), tombol_sapa());
+    let (l, t) = (136.0 * s, 36.0 * s);
+    Rect::new(k.x - l - 14.0, k.y + n as f32 * (t + 11.0), l, t)
+}
+/// Tombol di layar judul, `n` dari `jumlah`.
+pub fn tombol_judul(n: usize, jumlah: usize) -> Rect {
+    let s = skala();
+    let (l, t) = (210.0 * s, 50.0 * s);
+    let bawah = screen_height() - 34.0 * s - (jumlah - n) as f32 * (t + 16.0) + 16.0;
+    Rect::new((screen_width() - l) / 2.0, bawah, l, t)
+}
+
+/// Letak semua pilihan di layar pembuatan tokoh.
+pub struct TataTokoh {
+    pub panel: Rect,
+    pub nama: Rect,
+    pub jenis: [Rect; 2],
+    pub rambut: [Rect; 2],
+    pub warna_rambut: [Rect; 4],
+    pub baju: [Rect; 2],
+    pub warna_baju: [Rect; 5],
+    pub putar: Rect,
+    pub mulai: Rect,
+}
+
+pub fn tata_tokoh() -> TataTokoh {
+    let s = skala().min((screen_width() - 24.0) / 366.0).min((screen_height() - 24.0) / 352.0);
+    let panel = Rect::new((screen_width() - 366.0 * s) / 2.0, (screen_height() - 352.0 * s) / 2.0, 366.0 * s, 352.0 * s);
+    let (x, l) = (panel.x + 128.0 * s, 224.0 * s);
+    let kotak = |baris: f32, geser: f32, lebar: f32| Rect::new(x + geser * s, panel.y + (16.0 + baris * 45.0) * s, lebar * s, 34.0 * s);
+    let panah = |baris: f32| [kotak(baris, 0.0, 38.0), kotak(baris, 224.0 - 38.0, 38.0)];
+    TataTokoh {
+        nama: Rect::new(x, panel.y + 16.0 * s, l, 34.0 * s),
+        jenis: [kotak(1.0, 0.0, 108.0), kotak(1.0, 116.0, 108.0)],
+        rambut: panah(2.0),
+        warna_rambut: std::array::from_fn(|i| kotak(3.0, i as f32 * 45.0, 38.0)),
+        baju: panah(4.0),
+        warna_baju: std::array::from_fn(|i| kotak(5.0, i as f32 * 45.0, 38.0)),
+        putar: Rect::new(panel.x + 14.0 * s, panel.y + 16.0 * s, 100.0 * s, 259.0 * s),
+        mulai: Rect::new(panel.x + 14.0 * s, panel.y + 292.0 * s, panel.w - 28.0 * s, 42.0 * s),
+        panel,
+    }
+}
+
+/// Letak kotak di panel warung.
+pub struct TataWarung {
+    s: f32,
+    pub panel: Rect,
+    pub tab: [Rect; 2],
+    pub tutup: Rect,
+    pub sel: Vec<Rect>,
+    pub semua: Rect,
+}
+
+pub fn tata_warung(jumlah: usize) -> TataWarung {
+    let (l, t) = (screen_width(), screen_height());
+    let datar = l > t;
+    // Panel selalu cukup untuk isi terbanyak supaya letaknya tidak berubah-ubah
+    let (kolom, baris) = if datar { (5, 2) } else { (3, 4) };
+    let penuh = vec2(kolom as f32 * 106.0 + 26.0, baris as f32 * 98.0 + 122.0);
+    let s = 1.2f32.min((l - 24.0) / penuh.x).min((t - 24.0) / penuh.y);
+    let panel = Rect::new((l - penuh.x * s) / 2.0, (t - penuh.y * s) / 2.0, penuh.x * s, penuh.y * s);
+    let di = |x: f32, y: f32, l: f32, t: f32| Rect::new(panel.x + x * s, panel.y + y * s, l * s, t * s);
+    TataWarung {
+        s,
+        tab: [di(16.0, 14.0, 84.0, 36.0), di(108.0, 14.0, 84.0, 36.0)],
+        tutup: di(penuh.x - 52.0, 14.0, 36.0, 36.0),
+        sel: (0..jumlah).map(|i| di(16.0 + (i % kolom) as f32 * 106.0, 62.0 + (i / kolom) as f32 * 98.0, 98.0, 90.0)).collect(),
+        semua: di(penuh.x - 186.0, penuh.y - 50.0, 170.0, 36.0),
+        panel,
+    }
+}
+
+/// Barang di bakul yang laku dijual. Bibit tidak ikut supaya tidak terjual tak sengaja.
+pub fn bisa_dijual(d: &Dunia) -> Vec<Barang> {
+    SEMUA.into_iter().filter(|&b| d.punya(b) > 0 && !b.bibit()).collect()
+}
+
+pub fn rupiah(n: u32) -> String {
+    let angka = n.to_string();
+    let mut hasil = String::from("Rp");
+    for (i, c) in angka.chars().enumerate() {
+        if i > 0 && (angka.len() - i).is_multiple_of(3) {
+            hasil.push('.');
+        }
+        hasil.push(c);
+    }
+    hasil
 }
 
 pub struct Tampilan {
@@ -89,24 +192,189 @@ impl Tampilan {
         draw_rectangle(k.x, k.y, k.w * isi.clamp(0.0, 1.0), k.h, warna);
     }
 
-    pub fn judul(&self) {
+    fn tombol(&self, k: Rect, teks: &str, ukuran: f32, dipilih: bool) {
+        draw_rectangle(k.x - 2.5, k.y - 2.5, k.w + 5.0, k.h + 7.0, ULIN);
+        draw_rectangle(k.x, k.y, k.w, k.h, if dipilih { KUNYIT } else { BERAS });
+        self.tulis(teks, k.center().x, k.center().y, ukuran, 0.5, ULIN);
+    }
+
+    fn panah(&self, k: Rect, kanan: bool) {
+        self.tombol(k, "", 1.0, false);
+        let (c, a) = (k.center(), k.h * 0.2);
+        let arah = if kanan { a } else { -a };
+        draw_triangle(c + vec2(arah, 0.0), c + vec2(-arah, -a * 1.2), c + vec2(-arah, a * 1.2), ULIN);
+    }
+
+    pub fn judul(&self, tombol: &[&str]) {
         let (l, t) = (screen_width(), screen_height());
-        let lebar = (l * 0.86).min(t * 1.05).min(640.0);
+        let lebar = (l * 0.86).min(t * 0.95).min(640.0);
         let tinggi = lebar * self.logo.height() / self.logo.width();
-        let y = (t * 0.2 - tinggi * 0.35).max(12.0);
+        let y = (t * 0.2 - tinggi * 0.4).max(8.0);
         let param = DrawTextureParams {
             dest_size: Some(vec2(lebar, tinggi)),
             ..Default::default()
         };
         draw_texture_ex(&self.logo, (l - lebar) / 2.0, y, WHITE, param);
-        let goyang = (get_time() as f32 * 2.4).sin() * 3.0;
-        self.papan_teks("Ketuk untuk mulai", l / 2.0, t * 0.86 + goyang, 22.0, 1.0);
+        for (n, teks) in tombol.iter().enumerate() {
+            self.tombol(tombol_judul(n, tombol.len()), teks, 20.0 * skala(), n == 0);
+        }
+    }
+
+    pub fn buat_tokoh(&self, r: &Rupa, nama: &str, contoh: &Pemain, lembar: &Texture2D) {
+        let k = tata_tokoh();
+        let s = k.nama.h / 34.0;
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.35));
+        self.papan(k.panel, 1.0);
+        draw_rectangle(k.putar.x, k.putar.y, k.putar.w, k.putar.h, Color::from_hex(0xDCC79A));
+        let kaki = vec2(k.putar.center().x, k.putar.y + k.putar.h * 0.74);
+        contoh.gambar(lembar, kaki, 2.1 * s);
+        self.tulis("Ketuk: balik", kaki.x, k.putar.bottom() - 16.0 * s, 12.0 * s, 0.5, ULIN);
+
+        self.tombol(k.nama, if nama.is_empty() { "Isi nama..." } else { nama }, 17.0 * s, false);
+        self.tombol(k.jenis[0], "Cowok", 16.0 * s, !r.cewek);
+        self.tombol(k.jenis[1], "Cewek", 16.0 * s, r.cewek);
+        for (p, teks) in [(k.rambut, r.nama_rambut()), (k.baju, r.nama_baju())] {
+            self.panah(p[0], false);
+            self.panah(p[1], true);
+            self.tulis(teks, (p[0].x + p[1].right()) / 2.0, p[0].center().y, 15.0 * s, 0.5, ULIN);
+        }
+        let pilih = |kotak: Rect, warna: u32, dipilih: bool| {
+            let tepi = if dipilih { 5.0 } else { 2.5 };
+            draw_rectangle(kotak.x - tepi, kotak.y - tepi, kotak.w + tepi * 2.0, kotak.h + tepi * 2.0, ULIN);
+            if dipilih {
+                draw_rectangle(kotak.x - 2.5, kotak.y - 2.5, kotak.w + 5.0, kotak.h + 5.0, KUNYIT);
+            }
+            draw_rectangle(kotak.x, kotak.y, kotak.w, kotak.h, Color::from_hex(warna));
+        };
+        for (i, w) in r.pilihan_warna_rambut().into_iter().enumerate() {
+            pilih(k.warna_rambut[i], w, r.warna_rambut as usize == i);
+        }
+        for (i, w) in WARNA_KAIN.into_iter().enumerate() {
+            pilih(k.warna_baju[i], w, r.warna_baju as usize == i);
+        }
+        self.tombol(k.mulai, "Pulang ke kampung", 18.0 * s, true);
+    }
+
+    pub fn warung(&self, d: &Dunia, beli: bool, atlas: &Atlas) {
+        let jual = bisa_dijual(d);
+        let k = tata_warung(if beli { DAGANGAN.len() } else { jual.len() });
+        let s = k.s;
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
+        self.papan(k.panel, 1.0);
+        self.tombol(k.tab[0], "Jual", 17.0 * s, !beli);
+        self.tombol(k.tab[1], "Beli", 17.0 * s, beli);
+        self.tombol(k.tutup, "X", 17.0 * s, false);
+        let bawah = k.semua.center().y;
+        atlas.gambar("uang", vec2(k.panel.x + 34.0 * s, bawah), 0.8 * s, WHITE);
+        self.tulis(&rupiah(d.uang), k.panel.x + 58.0 * s, bawah, 18.0 * s, 0.0, ULIN);
+
+        let kotak = |c: Rect, gambar: &str, nama: &str, harga: u32, jumlah: Option<u32>, redup: bool| {
+            draw_rectangle(c.x, c.y, c.w, c.h, Color::from_hex(0xE4D1A5));
+            draw_rectangle_lines(c.x, c.y, c.w, c.h, 3.0, ULIN);
+            let a = if redup { 0.4 } else { 1.0 };
+            atlas.gambar(gambar, vec2(c.center().x, c.y + 29.0 * s), 1.05 * s, Color::new(1.0, 1.0, 1.0, a));
+            self.tulis(nama, c.center().x, c.y + 59.0 * s, 12.0 * s, 0.5, alfa(ULIN, a));
+            self.tulis(&rupiah(harga), c.center().x, c.y + 76.0 * s, 13.0 * s, 0.5, alfa(BATA, a));
+            if let Some(n) = jumlah {
+                self.tulis(&format!("x{n}"), c.right() - 7.0 * s, c.y + 12.0 * s, 13.0 * s, 1.0, ULIN);
+            }
+        };
+        if beli {
+            for (c, b) in k.sel.iter().zip(&DAGANGAN) {
+                let (gambar, nama, jumlah) = match b.isi {
+                    Isi::Bibit(b) => (b.gambar(), b.nama(), Some(d.punya(b))),
+                    Isi::Makanan { nama, gambar, .. } => (gambar, nama, None),
+                };
+                kotak(*c, gambar, nama, b.harga, jumlah, d.uang < b.harga);
+            }
+            self.tulis("Makanan menambah energi", k.panel.right() - 16.0 * s, bawah, 12.0 * s, 1.0, ULIN);
+        } else if jual.is_empty() {
+            let c = k.panel.center();
+            self.tulis("Bakulmu belum ada isinya.", c.x, c.y - 12.0 * s, 16.0 * s, 0.5, ULIN);
+            self.tulis("Bawa ikan atau hasil kebun ke sini.", c.x, c.y + 14.0 * s, 14.0 * s, 0.5, ULIN);
+        } else {
+            for (c, &b) in k.sel.iter().zip(&jual) {
+                kotak(*c, b.gambar(), b.nama(), b.harga(), Some(d.punya(b)), false);
+            }
+            let total = jual.iter().map(|&b| b.harga() * d.punya(b)).sum();
+            self.tombol(k.semua, &format!("Jual semua {}", rupiah(total)), 13.0 * s, true);
+        }
+    }
+
+    /// Memecah kalimat supaya muat di lebar tertentu.
+    fn bungkus(&self, teks: &str, ukuran: f32, lebar: f32) -> Vec<String> {
+        let mut baris = vec![String::new()];
+        for kata in teks.split(' ') {
+            let kini = baris.last_mut().expect("selalu ada satu baris");
+            let coba = if kini.is_empty() { kata.to_string() } else { format!("{kini} {kata}") };
+            if self.lebar(&coba, ukuran) <= lebar || kini.is_empty() {
+                *kini = coba;
+            } else {
+                baris.push(kata.to_string());
+            }
+        }
+        baris
+    }
+
+    /// Kotak obrolan. `huruf` adalah berapa huruf yang sudah muncul.
+    pub fn obrolan(&self, nama: &str, teks: &str, huruf: usize, sosok: &Pemain, lembar: &Texture2D) {
+        let s = skala();
+        let lebar = (screen_width() - 28.0).min(620.0 * s);
+        let k = Rect::new((screen_width() - lebar) / 2.0, screen_height() - 148.0 * s, lebar, 124.0 * s);
+        sosok.gambar(lembar, vec2(k.x + 54.0 * s, k.y + 42.0 * s), 1.9 * s);
+        self.papan(k, 1.0);
+        let plat = Rect::new(k.x + 104.0 * s, k.y - 17.0 * s, self.lebar(nama, 16.0 * s) + 26.0 * s, 30.0 * s);
+        self.tombol(plat, nama, 16.0 * s, true);
+        // Dibungkus dulu baru dipotong, supaya kata tidak pindah baris saat muncul
+        let mut sisa = huruf;
+        for (i, b) in self.bungkus(teks, 17.0 * s, k.w - 36.0 * s).iter().enumerate() {
+            let tampil: String = b.chars().take(sisa).collect();
+            sisa -= tampil.chars().count();
+            self.tulis(&tampil, k.x + 18.0 * s, k.y + (34.0 + i as f32 * 24.0) * s, 17.0 * s, 0.0, ULIN);
+        }
+        if huruf >= teks.chars().count() {
+            let y = k.bottom() - 18.0 * s + (get_time() as f32 * 5.0).sin() * 2.0;
+            let x = k.right() - 20.0 * s;
+            draw_triangle(vec2(x - 7.0, y - 4.0), vec2(x + 7.0, y - 4.0), vec2(x, y + 5.0), BATA);
+        }
+    }
+
+    /// Nama kecil di atas kepala, dan sapaannya kalau ada.
+    pub fn nama_orang(&self, kepala: Vec2, nama: &str, sapa: Option<&str>) {
+        for d in [vec2(-1.2, 0.0), vec2(1.2, 0.0), vec2(0.0, -1.2), vec2(0.0, 1.2)] {
+            self.tulis(nama, kepala.x + d.x, kepala.y + d.y, 13.0, 0.5, ULIN);
+        }
+        self.tulis(nama, kepala.x, kepala.y, 13.0, 0.5, BERAS);
+        if let Some(t) = sapa {
+            self.papan_teks(t, kepala.x, kepala.y - 28.0, 15.0, 1.0);
+        }
+    }
+
+    pub fn tombol_bareng(&self, b: &Bareng, pilih_sapa: bool, atlas: &Atlas, sentuh: bool) {
+        let k = tombol_bareng();
+        self.papan(k, 1.0);
+        atlas.gambar("bareng", k.center() - vec2(0.0, 2.0), k.w / 50.0, WHITE);
+        self.tuts("M", k, sentuh);
+        if !b.nyala {
+            return;
+        }
+        let teks = format!("{} / {} orang", b.kode, b.tamu.len() + 1);
+        self.papan_teks(&teks, k.x - 74.0 * skala(), k.center().y, 13.0 * skala(), 1.0);
+        let k = tombol_sapa();
+        self.papan(k, 1.0);
+        atlas.gambar("bicara", k.center(), k.w / 54.0, WHITE);
+        self.tuts("T", k, sentuh);
+        if pilih_sapa {
+            for (n, t) in SAPAAN.iter().enumerate() {
+                self.tombol(pilihan_sapa(n), t, 15.0 * skala(), false);
+            }
+        }
     }
 
     /// Hari, jam, dan energi di kiri atas; bakul di kanan atas.
     pub fn status(&self, d: &Dunia, atlas: &Atlas, sentuh: bool) {
         let s = skala();
-        let k = Rect::new(TEPI, TEPI, 172.0 * s, 60.0 * s);
+        let k = Rect::new(TEPI, TEPI, 176.0 * s, 82.0 * s);
         self.papan(k, 1.0);
         let y = k.y + 19.0 * s;
         // Dibulatkan ke 10 menit supaya angkanya tidak gelisah
@@ -116,6 +384,9 @@ impl Tampilan {
         self.tulis("Energi", k.x + 11.0 * s, k.y + 41.0 * s, 12.0 * s, 0.0, ULIN);
         let batang = Rect::new(k.x + 58.0 * s, k.y + 37.0 * s, k.w - 69.0 * s, 9.0 * s);
         self.batang(batang, d.energi / ENERGI_PENUH, if d.energi < 20.0 { BATA } else { DAUN });
+
+        atlas.gambar("uang", vec2(k.x + 23.0 * s, k.y + 63.0 * s), 0.55 * s, WHITE);
+        self.tulis(&rupiah(d.uang), k.x + 40.0 * s, k.y + 63.0 * s, 15.0 * s, 0.0, ULIN);
 
         let b = tombol_bakul();
         self.papan(b, 1.0);
@@ -154,7 +425,7 @@ impl Tampilan {
 
     pub fn pesan(&self, teks: &str, umur: f32) {
         let a = ((2.6 - umur) / 0.4).clamp(0.0, 1.0);
-        let y = 112.0 * skala() - 14.0 * (1.0 - lenting(umur / 0.25));
+        let y = 128.0 * skala() - 14.0 * (1.0 - lenting(umur / 0.25));
         self.papan_teks(teks, screen_width() / 2.0, y, 16.0, a);
     }
 
@@ -168,7 +439,7 @@ impl Tampilan {
         let lebar = (330.0 * s).min(screen_width() - 40.0);
         let k = Rect::new((screen_width() - lebar) / 2.0, screen_height() - 132.0 * s, lebar, 104.0 * s);
         self.papan(k, 1.0);
-        let teks = if t.berontak { "Ikan berontak, lepas dulu!" } else { "Tahan untuk menarik" };
+        let teks = if t.berontak { "Ikan berontak!" } else { "Tahan untuk menarik" };
         self.tulis(teks, k.center().x, k.y + 18.0 * s, 16.0 * s, 0.5, if t.berontak { BATA } else { ULIN });
 
         let (kiri, l) = (k.x + 76.0 * s, k.w - 92.0 * s);

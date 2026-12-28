@@ -8,6 +8,7 @@ uji = [] # pintu belakang untuk tes otomatis di browser
 
 [dependencies]
 macroquad = "0.4.16"
+nanoserde = "0.2.1"
 
 [profile.release]
 opt-level = "s"
