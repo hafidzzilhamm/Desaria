@@ -155,11 +155,6 @@ function paraPara() { // jemuran ikan asin
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const [x, y] = iso(0.25 + i * 0.33, 0.22 + j * 0.29, 0.62); k.mentah(`<path d="M${n(x - 8)},${n(y + 2)}q8,-7 14,-2l4,-3v7l-4,-2q-6,4 -14,0z" fill="${campur(warna.beras, warna.sungai, 0.25)}" stroke="${warna.ulin}" stroke-width="1"/>`); }
   return k;
 }
-function sayur() { // satu rumpun tanaman kebun
-  const k = new Kanvas();
-  for (const [a, b, c] of [[-10, -8, hijauTua], [10, -8, hijauTua], [-6, -14, hijau], [7, -14, hijau], [0, -17, hijauMuda]]) k.lengkung(`M0,0Q${a * 1.5},${b * 0.3} ${a},${b}Q${a * 0.2},${b} 0,0Z`, c, [[a * 1.3, b - 2], [0, 1]], { tebal: 1.2 });
-  return k;
-}
 function papanNama() {
   const k = new Kanvas();
   for (const x of [0.12, 1.28]) { k.garis([[x, 0, 0], [x, 0, 1.05]], warna.ulin, 6); k.garis([[x, 0, 0], [x, 0, 1.05]], kayu, 3.2); }
@@ -173,6 +168,6 @@ const sprite = {
   rambutan: () => pohonBuah(3, warna.bata).besar(1.3), rindang: () => pohonBuah(11).besar(1.35), karet1: () => karet(1).besar(1.3), karet2: () => karet(5).besar(1.3), karet3: () => karet(9).besar(1.3),
   kelapa1: () => kelapa(2).besar(1.2), kelapa2: () => kelapa(8).besar(1.2), pisang: () => pisang(4).besar(1.35), semak1: () => semak(1).besar(1.2), semak2: () => semak(6, warna.kunyit), semak3: () => semak(8, warna.bata),
   rumbia1: () => rumbia(2), rumbia2: () => rumbia(7), jukung: () => jukung(false), jukungDagang: () => jukung(true), jemuran, tempayan,
-  pagarX: () => pagar('x', 3), pagarY: () => pagar('y', 3), paraPara, sayur: () => sayur().besar(1.25), papanNama,
+  pagarX: () => pagar('x', 3), pagarY: () => pagar('y', 3), paraPara, papanNama,
 };
 module.exports = { sprite };

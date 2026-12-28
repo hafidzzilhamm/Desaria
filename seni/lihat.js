@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const semua = { ...require('./bangunan') };
-for (const f of ['alam', 'orang']) if (fs.existsSync(`${__dirname}/${f}.js`)) Object.assign(semua, require('./' + f).sprite);
+for (const f of ['alam', 'ikon', 'orang']) if (fs.existsSync(`${__dirname}/${f}.js`)) Object.assign(semua, require('./' + f).sprite);
 (async () => {
   const [keluar, ...nama] = process.argv.slice(2);
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1500, height: 900 } });

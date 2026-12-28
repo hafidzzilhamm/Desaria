@@ -1,9 +1,10 @@
 //! Kampung: kamera, tanah, benda, dan bagian yang boleh diinjak.
 //! Semua datanya dibuat oleh `node seni/bangun.js`.
 
+use crate::dunia::{Petak, JUMLAH_PETAK};
+use crate::gambar::{pecah, tekstur, Atlas, Potongan};
 use crate::pemain::Pemain;
 use macroquad::prelude::*;
-use std::collections::HashMap;
 
 const SEL: f32 = 4.0; // satu petak = 4x4 sel tabrakan
 const SETENGAH_LEBAR: f32 = 1536.0;
@@ -12,12 +13,6 @@ const TINGGI: f32 = 1536.0;
 /// Petak ke satuan gambar. x ke kanan bawah, y ke kiri bawah.
 pub fn iso(p: Vec2) -> Vec2 {
     vec2((p.x - p.y) * 48.0, (p.x + p.y) * 24.0)
-}
-
-pub fn tekstur(isi: &[u8]) -> Texture2D {
-    let t = Texture2D::from_file_with_format(isi, Some(ImageFormat::Png));
-    t.set_filter(FilterMode::Linear);
-    t
 }
 
 pub struct Kamera {
@@ -38,6 +33,9 @@ impl Kamera {
         let tujuan = iso(petak) - vec2(0.0, 28.0);
         self.pusat += (tujuan - self.pusat) * (1.0 - (-5.0 * dt).exp());
     }
+    pub fn lompat(&mut self, petak: Vec2) {
+        self.pusat = iso(petak) - vec2(0.0, 28.0);
+    }
     /// Satuan gambar ke titik layar. Pandangan ditahan di dalam lukisan tanah.
     pub fn ke_layar(&self, p: Vec2) -> Vec2 {
         let z = self.zoom();
@@ -51,13 +49,9 @@ impl Kamera {
     }
 }
 
-struct Gambar {
-    asal: Rect,   // letak di atlas
-    jangkar: Vec2, // titik yang menempel di tanah
-}
-
 struct Benda {
-    gambar: usize,
+    gambar: Option<Potongan>, // None untuk petak yang belum ditanami
+    petak: Option<usize>,
     posisi: Vec2,
     telapak: Rect,
     mengapung: bool,
@@ -88,39 +82,36 @@ struct Riak {
 
 pub struct Kampung {
     tanah: [Texture2D; 4],
-    atlas: Texture2D,
-    gambar: Vec<Gambar>,
     benda: Vec<Benda>,
     pijakan: Vec<&'static [u8]>,
     riak: Vec<Riak>,
+    lampu: Vec<(Vec2, f32)>,
+    pub letak_petak: Vec<Vec2>,
 }
 
 impl Kampung {
-    pub fn muat() -> Self {
-        let mut nomor = HashMap::new();
-        let mut gambar = Vec::new();
-        for baris in include_str!("../aset/benda.txt").lines() {
-            let (nama, a) = pecah::<6>(baris);
-            nomor.insert(nama, gambar.len());
-            gambar.push(Gambar {
-                asal: Rect::new(a[0], a[1], a[2], a[3]),
-                jangkar: vec2(a[4], a[5]),
-            });
-        }
-
+    pub fn muat(atlas: &Atlas) -> Self {
+        let mut letak_petak = Vec::new();
         let mut benda: Vec<Benda> = include_str!("../aset/letak.txt")
             .lines()
             .map(|baris| {
                 let (nama, a) = pecah::<6>(baris);
+                let posisi = vec2(a[0], a[1]);
+                let petak = (nama == "petak").then(|| {
+                    letak_petak.push(posisi);
+                    letak_petak.len() - 1
+                });
                 Benda {
-                    gambar: nomor[nama],
-                    posisi: vec2(a[0], a[1]),
+                    gambar: petak.is_none().then(|| atlas.cari(nama)),
+                    petak,
+                    posisi,
                     telapak: Rect::new(a[0] + a[2], a[1] + a[3], a[4] - a[2], a[5] - a[3]),
                     mengapung: nama.starts_with("jukung"),
                     pudar: 0.0,
                 }
             })
             .collect();
+        assert_eq!(letak_petak.len(), JUMLAH_PETAK);
         benda.sort_by(|a, b| a.kedalaman().total_cmp(&b.kedalaman()));
 
         let pijakan: Vec<&[u8]> = include_str!("../aset/pijakan.txt")
@@ -140,6 +131,11 @@ impl Kampung {
             }
         }
 
+        let lampu = include_str!("../aset/lampu.txt").lines().map(|baris| {
+            let a: Vec<f32> = baris.split(' ').map(|k| k.parse().expect("lampu.txt rusak")).collect();
+            (iso(vec2(a[0], a[1])) - vec2(0.0, a[2] * 48.0), a[3])
+        });
+
         Self {
             tanah: [
                 tekstur(include_bytes!("../aset/tanah0.png")),
@@ -147,12 +143,49 @@ impl Kampung {
                 tekstur(include_bytes!("../aset/tanah2.png")),
                 tekstur(include_bytes!("../aset/tanah3.png")),
             ],
-            atlas: tekstur(include_bytes!("../aset/benda.png")),
-            gambar,
             benda,
             pijakan,
             riak,
+            lampu: lampu.collect(),
+            letak_petak,
         }
+    }
+
+    /// Menyamakan gambar tanaman dengan keadaan kebun.
+    pub fn atur_kebun(&mut self, petak: &[Petak], atlas: &Atlas) {
+        for b in &mut self.benda {
+            if let Some(n) = b.petak {
+                b.gambar = petak[n].gambar().map(|nama| atlas.cari(nama));
+            }
+        }
+    }
+
+    /// Petak kebun terdekat dari titik di depan tokoh.
+    pub fn petak_dekat(&self, p: Vec2) -> Option<usize> {
+        (0..self.letak_petak.len())
+            .map(|n| (n, self.letak_petak[n].distance(p)))
+            .filter(|&(_, jarak)| jarak < 0.75)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(n, _)| n)
+    }
+
+    /// Tempat pelampung jatuh kalau memancing dari `p`. Arah hadap didahulukan.
+    pub fn tempat_lempar(&self, p: Vec2, hadap: Vec2) -> Option<Vec2> {
+        // Lebih jauh dari ini air tertutup pohon di seberang
+        const BATAS_SEBERANG: f32 = 27.5;
+        let kosong = |q: Vec2| {
+            q.y < BATAS_SEBERANG
+                && sel(&self.pijakan, q) == b'~'
+                && !self.benda.iter().any(|b| b.mengapung && b.telapak.contains(q))
+        };
+        let arah = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.14];
+        arah.iter().map(|&a| Vec2::from_angle(a).rotate(hadap)).find_map(|a| {
+            // Harus berdiri tepat di tepi air, bukan di tengah jalan
+            if ![0.5, 0.8, 1.1].iter().any(|&j| sel(&self.pijakan, p + a * j) == b'~') {
+                return None;
+            }
+            [2.6, 2.2, 1.8, 1.4, 1.1].iter().map(|&j| p + a * j).find(|&q| kosong(q))
+        })
     }
 
     /// Badan tokoh dianggap kotak kecil di sekitar kakinya.
@@ -192,10 +225,41 @@ impl Kampung {
         }
     }
 
+    /// Tanah basah dan penanda petak yang sedang dituju.
+    pub fn gambar_petak(&self, kamera: &Kamera, petak: &[Petak], dituju: Option<usize>) {
+        let kotak = |p: Vec2, l: f32, t: f32| {
+            [vec2(-l, -t), vec2(l, -t), vec2(l, t), vec2(-l, t)]
+                .map(|d| kamera.ke_layar(iso(p + d) - vec2(0.0, 4.0)))
+        };
+        for (n, &p) in self.letak_petak.iter().enumerate() {
+            if petak[n].basah {
+                let [a, b, c, d] = kotak(p, 0.32, 0.25);
+                let warna = Color::new(0.16, 0.12, 0.13, 0.5);
+                draw_triangle(a, b, c, warna);
+                draw_triangle(a, c, d, warna);
+            }
+            if dituju == Some(n) {
+                let q = kotak(p, 0.38, 0.29);
+                for i in 0..4 {
+                    let (a, b) = (q[i], q[(i + 1) % 4]);
+                    draw_line(a.x, a.y, b.x, b.y, 2.2 * kamera.zoom(), crate::tampilan::BERAS);
+                }
+            }
+        }
+    }
+
+    /// Cahaya jendela. `terang` 0 siang, 1 malam.
+    pub fn gambar_lampu(&self, kamera: &Kamera, cahaya: &Texture2D, terang: f32) {
+        for &(p, besar) in &self.lampu {
+            sinar(cahaya, kamera.ke_layar(p), 62.0 * besar * kamera.zoom(), terang * 0.75);
+        }
+    }
+
     /// Menggambar benda dari belakang ke depan, tokoh diselipkan di urutannya.
     pub fn gambar_benda(
         &mut self,
         kamera: &Kamera,
+        atlas: &Atlas,
         tokoh: Option<&Pemain>,
         gambar_tokoh: &Texture2D,
         dt: f32,
@@ -206,10 +270,10 @@ impl Kampung {
         let mut belum = tokoh;
 
         for b in &mut self.benda {
-            let g = &self.gambar[b.gambar];
-            // Atlas berskala 2x
-            let mut p = kamera.ke_layar(iso(b.posisi) - g.jangkar / 2.0);
-            let ukuran = g.asal.size() / 2.0 * z;
+            let Some(g) = &b.gambar else { continue };
+            let mut titik = kamera.ke_layar(iso(b.posisi));
+            let p = titik - g.jangkar * z;
+            let ukuran = g.ukuran * z;
             let kotak = Rect::new(p.x, p.y, ukuran.x, ukuran.y);
             if !kotak.overlaps(&layar) {
                 continue;
@@ -233,20 +297,24 @@ impl Kampung {
             b.pudar += (tujuan - b.pudar) * (1.0 - (-9.0 * dt).exp());
 
             if b.mengapung {
-                p.y += (get_time() as f32 * 1.4 + b.posisi.x).sin() * 1.3 * z;
+                titik.y += (get_time() as f32 * 1.4 + b.posisi.x).sin() * 1.3 * z;
             }
-            let param = DrawTextureParams {
-                dest_size: Some(ukuran),
-                source: Some(g.asal),
-                ..Default::default()
-            };
             let warna = Color::new(1.0, 1.0, 1.0, 1.0 - b.pudar * 0.6);
-            draw_texture_ex(&self.atlas, p.x, p.y, warna, param);
+            atlas.gambar_potongan(g, titik, z, warna);
         }
         if let (Some(t), Some(kaki)) = (belum, kaki) {
             t.gambar(gambar_tokoh, kaki, z);
         }
     }
+}
+
+/// Bulatan cahaya kunyit yang memudar ke tepi.
+pub fn sinar(cahaya: &Texture2D, p: Vec2, jari: f32, alfa: f32) {
+    let param = DrawTextureParams {
+        dest_size: Some(Vec2::splat(jari * 2.0)),
+        ..Default::default()
+    };
+    draw_texture_ex(cahaya, p.x - jari, p.y - jari, Color::new(1.0, 0.78, 0.36, alfa), param);
 }
 
 fn sel(pijakan: &[&[u8]], p: Vec2) -> u8 {
@@ -259,17 +327,6 @@ fn sel(pijakan: &[&[u8]], p: Vec2) -> u8 {
         .and_then(|b| b.get(kolom))
         .copied()
         .unwrap_or(b'#')
-}
-
-/// Baris "nama angka angka ..." menjadi nama dan N angka.
-fn pecah<const N: usize>(baris: &str) -> (&str, [f32; N]) {
-    let mut kata = baris.split_whitespace();
-    let nama = kata.next().expect("baris data kosong");
-    let mut angka = [0.0; N];
-    for a in &mut angka {
-        *a = kata.next().and_then(|k| k.parse().ok()).expect("angka di data kurang");
-    }
-    (nama, angka)
 }
 
 #[cfg(test)]

@@ -3,6 +3,9 @@ name = "desaria"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+uji = [] # pintu belakang untuk tes otomatis di browser
+
 [dependencies]
 macroquad = "0.4.16"
 

@@ -11,6 +11,8 @@ const SKALA_LEMBAR: f32 = 3.0;
 pub struct Pemain {
     pub posisi: Vec2,
     pub jarak: f32, // total langkah, dalam petak
+    pub hadap: Vec2, // arah di petak, panjang 1
+    kerja: f32,     // sisa waktu membungkuk, 1 sampai 0
     jalan: bool,
     hadap_kanan: bool,
     hadap_belakang: bool,
@@ -23,6 +25,8 @@ impl Pemain {
         Self {
             posisi,
             jarak: 0.0,
+            hadap: vec2(0.0, 1.0),
+            kerja: 0.0,
             jalan: false,
             hadap_kanan: false,
             hadap_belakang: false,
@@ -34,7 +38,8 @@ impl Pemain {
     /// `arah` adalah arah di layar dengan panjang 0 sampai 1.
     pub fn gerak(&mut self, arah: Vec2, dt: f32, kampung: &Kampung) {
         self.jalan = false;
-        if arah.length() < 0.05 {
+        self.kerja = (self.kerja - dt / 0.28).max(0.0);
+        if arah.length() < 0.05 || self.kerja > 0.0 {
             return;
         }
         if arah.x.abs() > 0.1 {
@@ -46,6 +51,7 @@ impl Pemain {
 
         // Layar diputar 45 derajat menjadi arah petak
         let langkah = vec2(arah.x + arah.y, arah.y - arah.x) * std::f32::consts::FRAC_1_SQRT_2 * LAJU * dt;
+        self.hadap = langkah.normalize_or_zero();
         let awal = self.posisi;
         // Tiap sumbu dicoba sendiri supaya tokoh menyusuri dinding, bukan macet
         for geser in [vec2(langkah.x, 0.0), vec2(0.0, langkah.y)] {
@@ -56,6 +62,26 @@ impl Pemain {
         let pindah = (self.posisi - awal).length();
         self.jarak += pindah;
         self.jalan = pindah > langkah.length() * 0.2;
+    }
+
+    /// Membungkuk sebentar untuk mengerjakan kebun.
+    pub fn bungkuk(&mut self) {
+        self.kerja = 1.0;
+        self.jalan = false;
+    }
+
+    /// Berhenti dan menghadap satu titik di peta.
+    pub fn menghadap(&mut self, tujuan: Vec2) {
+        let d = crate::peta::iso(tujuan) - crate::peta::iso(self.posisi);
+        self.hadap = (tujuan - self.posisi).normalize_or_zero();
+        self.hadap_kanan = d.x > 0.0;
+        self.hadap_belakang = d.y < 0.0;
+        self.jalan = false;
+    }
+
+    /// Letak tangan, dalam satuan gambar.
+    pub fn tangan(&self) -> Vec2 {
+        crate::peta::iso(self.posisi) + vec2(if self.hadap_kanan { 10.0 } else { -10.0 }, -22.0)
     }
 
     pub fn gambar(&self, lembar: &Texture2D, kaki: Vec2, z: f32) {
@@ -69,12 +95,15 @@ impl Pemain {
         };
 
         draw_ellipse(kaki.x, kaki.y, 13.0 * z, 5.5 * z, 0.0, Color::new(0.18, 0.31, 0.31, 0.38));
-        let p = kaki - (KAKI + vec2(0.0, naik)) * z;
+        // Badan memendek dan melebar sedikit saat membungkuk, kaki tetap di tempat
+        let tekuk = (self.kerja * std::f32::consts::PI).sin();
+        let regang = vec2(1.0 + 0.06 * tekuk, 1.0 - 0.13 * tekuk);
+        let p = kaki - (KAKI * regang + vec2(0.0, naik)) * z;
         for (baris, warna) in [WHITE, self.baju, self.rambut].into_iter().enumerate() {
             let asal = vec2(kolom, baris as f32) * SEL * SKALA_LEMBAR;
             let ukuran = SEL * SKALA_LEMBAR;
             let param = DrawTextureParams {
-                dest_size: Some(SEL * z),
+                dest_size: Some(SEL * regang * z),
                 source: Some(Rect::new(asal.x, asal.y, ukuran.x, ukuran.y)),
                 flip_x: self.hadap_kanan,
                 ..Default::default()

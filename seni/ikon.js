@@ -1,0 +1,65 @@
+// Ikon barang, ikan, dan tanaman kebun tiap tahap.
+const { warna, terang, teduh, campur, n, Kanvas } = require('./dasar');
+const U = warna.ulin, hijau = '#5F7F3B', hijauTua = '#48683C', hijauMuda = '#8FA047';
+const p = (d, isi, tebal = 1.6, extra = '') => `<path d="${d}" fill="${isi}" stroke="${tebal ? U : 'none'}" stroke-width="${tebal}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+const g = (d, w = U, tebal = 1.3, op = 1) => `<path d="${d}" fill="none" stroke="${w}" stroke-width="${tebal}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+// Kotak 48x40 dengan titik tengah di 0,0
+const kotak = (isi, b = [-28, -20, 28, 20]) => () => { const k = new Kanvas(); k.b = b; k.mentah(isi); return k; };
+
+// Ikan menghadap kiri. l = setengah panjang, t = setengah tinggi
+function ikan({ l, t, c, perut = warna.beras, motif = '', ekor = 'bulat', sirip = teduh(c, 0.25), atas, kumis }) {
+  const b = l * 0.62;
+  let s = ekor === 'cagak' ? p(`M${b - 2},0L${l + 3},${-t * 0.95}Q${l - 3},0 ${l + 3},${t * 0.95}Z`, sirip) : p(`M${b - 2},-1.5Q${l},${-t * 0.8} ${l + 2},${-t * 0.45}Q${l + 4},0 ${l + 2},${t * 0.45}Q${l},${t * 0.8} ${b - 2},1.5Z`, sirip);
+  s += atas || p(`M${-l * 0.35},${-t * 0.75}Q${-l * 0.1},${-t * 1.55} ${b * 0.75},${-t * 0.6}Z`, sirip);
+  s += p(`M${-l * 0.05},${t * 0.75}Q${b * 0.4},${t * 1.5} ${b * 0.8},${t * 0.4}Z`, sirip);
+  s += p(`M${-l},${t * 0.12}C${-l * 0.7},${-t * 1.05} ${b * 0.2},${-t * 1.25} ${b},${-t * 0.28}Q${b + 1.5},0 ${b},${t * 0.28}C${b * 0.2},${t * 1.25} ${-l * 0.7},${t * 1.05} ${-l},${t * 0.12}Z`, c);
+  s += p(`M${-l + 1.6},${t * 0.25}C${-l * 0.6},${t * 0.95} ${b * 0.2},${t * 1.08} ${b - 1},${t * 0.22}C${b * 0.2},${t * 0.55} ${-l * 0.5},${t * 0.5} ${-l + 1.6},${t * 0.25}Z`, perut, 0, 'opacity=".75"');
+  s += motif + g(`M${-l * 0.5},${-t * 0.62}Q${-l * 0.36},0 ${-l * 0.52},${t * 0.6}`, U, 1.2, 0.8) + p(`M${-l * 0.34},${t * 0.1}q5,-1.5 7,2q-4,2.5 -7,1z`, sirip, 1);
+  s += `<circle cx="${n(-l * 0.72)}" cy="${n(-t * 0.18)}" r="2" fill="${warna.beras}" stroke="${U}" stroke-width="1"/><circle cx="${n(-l * 0.74)}" cy="${n(-t * 0.18)}" r=".9" fill="${U}"/>`;
+  if (kumis) s += g(`M${-l + 1},${t * 0.3}q-3,2 -2,7M${-l + 3},${t * 0.45}q-1,4 1,7`, U, 1.1);
+  return kotak(s);
+}
+const garisIkan = (xs, t, w, tebal = 2) => xs.map((x) => g(`M${x},${-t}q2,${t} 0,${t * 1.7}`, w, tebal, 0.65)).join('');
+const jenisIkan = {
+  seluang: ikan({ l: 14, t: 4, c: '#B9B78E', ekor: 'cagak', motif: g('M-6,-.5H7', '#6D7A5E', 1.6, 0.8) }),
+  sapat: ikan({ l: 15, t: 9.5, c: '#A08F62', motif: garisIkan([-3, 2, 6], 6, '#5E5238', 1.7) + `<circle cx="1" cy="0" r="1.8" fill="${U}"/>` }),
+  papuyu: ikan({ l: 17, t: 8, c: '#7C8350', perut: '#D9C27F', atas: p('M-8,-6L-6,-11L-3.5,-7.6L-1,-12L1.5,-7.6L4,-11L6,-6.4L9,-8L9,-4Z', '#566039') }),
+  haruan: ikan({ l: 21, t: 6.4, c: '#5D5A45', atas: p('M-9,-5Q-6,-10 0,-9.4L10,-8Q13,-6 12,-3Z', '#46473A'), motif: [-7, -2, 3, 8].map((x) => p(`M${x},-4.8l3.6,0l-2.4,5l-2.6,-1z`, '#38392F', 0, 'opacity=".7"')).join('') }),
+  baung: ikan({ l: 21, t: 6, c: '#8A7A5A', ekor: 'cagak', kumis: true, atas: p('M-7,-5L-4,-12L1,-5.6ZM7,-4Q10,-8 13,-2.6Z', '#66593F') }),
+  patin: ikan({ l: 22, t: 7.6, c: '#7F989A', perut: '#F1EBDD', ekor: 'cagak', kumis: true, atas: p('M-6,-6.6L-3,-14L2,-7Z', '#5B7375') }),
+};
+
+const buahCabai = (x, y, s = 1, c = warna.bata) => `<g transform="translate(${x},${y}) scale(${s})">${p('M-4,-8C4,-8 6,0 2,7Q0,11 -5,13C-2,7 -4,3 -5,-2Q-7,-7 -4,-8Z', c)}${p('M-4.5,-7.5Q-2,-10.5 1.4,-7.4Q-1,-5.4 -4.5,-7.5Z', hijau, 1.2)}${g('M-1.6,-9q.4,-3 3,-4', U, 1.8)}${g('M1.6,-3q1.4,3 -.6,7', terang(c, 0.6), 1.3, 0.8)}</g>`;
+const buahTerong = (x, y, s = 1) => `<g transform="translate(${x},${y}) scale(${s})">${p('M-3.4,-8C-2,-10 3,-10 4,-7C5,-2 9,2 8,8C7,14 -4,15 -6,8C-7,3 -4,-2 -3.4,-8Z', '#6E4A68')}${p('M-4.4,-6L-2,-11H2.6L5,-5.4L2.4,-7L.4,-4L-1.8,-7Z', hijau, 1.2)}${g('M.4,-11v-3', U, 2)}${g('M-2.6,2q-2,4 -.6,7', '#B58FA0', 1.6, 0.9)}</g>`;
+const buahJagung = (x, y, s = 1) => { let b = ''; for (let i = 0; i < 5; i++) b += g(`M-4,${-9 + i * 4}q4,2 8,0`, '#A8721B', 1, 0.7); return `<g transform="translate(${x},${y}) scale(${s})">${p('M0,-15C6,-13 6.6,0 4.4,9H-4.4C-6.6,0 -6,-13 0,-15Z', warna.kunyit)}${b}${g('M-1.4,-14V6M2,-14V6', '#A8721B', 1, 0.7)}${p('M0,14C-9,12 -11,2 -8,-5C-5,0 -2,6 0,14Z', hijauMuda)}${p('M0,14C9,12 11,2 8,-5C5,0 2,6 0,14Z', hijau)}</g>`; };
+
+// Tanaman: titik 0,0 menempel di tanah
+const daun = (a, b, c, l = 1) => `M0,0Q${n(a * 1.4 * l)},${n(b * 0.3)} ${a},${b}Q${n(a * 0.2)},${n(b * 1.02)} 0,0Z|${c}`;
+const rimbun = (y, d) => `<g transform="translate(0,${y})">${d.map((x) => { const [a, c] = x.split('|'); return p(a, c, 1.2); }).join('')}</g>`;
+const tanaman = (isi, t) => () => { const k = new Kanvas(); k.b = [-22, -t, 22, 5]; k.mentah(isi); return k; };
+const semakBuah = (buah) => g('M0,1V-18', U, 4) + g('M0,1V-18', hijau, 2) + rimbun(-3, [daun(-16, -9, hijauTua), daun(16, -9, hijauTua)]) + rimbun(-11, [daun(-15, -11, hijau), daun(15, -11, hijau)]) + rimbun(-17, [daun(-9, -13, hijauMuda), daun(9, -13, hijauMuda), daun(0, -16, hijauMuda)]) + buah;
+const batangJagung = (t, buah) => g(`M0,1V${-t}`, U, 5) + g(`M0,1V${-t}`, hijauMuda, 2.8) + rimbun(-4, [daun(-17, -6, hijauTua, 0.7), daun(17, -9, hijauTua, 0.7)]) + rimbun(-t * 0.42, [daun(-16, -9, hijau, 0.7), daun(16, -8, hijau, 0.7)]) + rimbun(-t * 0.75, [daun(-12, -12, hijauMuda, 0.7), daun(12, -12, hijauMuda, 0.7)]) + buah;
+
+const sprite = {
+  ...jenisIkan,
+  sandal: kotak(`<g transform="rotate(-24)">${p('M-17,-3C-18,-10 -7,-9 0,-6.4S16,-10 18,-1S6,7 0,5.4S-16,6 -17,-3Z', warna.sungai)}${p('M-15,-2.6C-15.6,-7.4 -7,-7 0,-4.4S14.6,-7.6 16,-1S6,4.6 0,3.4S-14.4,3 -15,-2.6Z', '#D8BE8C', 1)}${g('M-9,-1.6Q0,-9 7,-6.6M-9,-1.6Q-2,6 6,4', U, 4.4)}${g('M-9,-1.6Q0,-9 7,-6.6M-9,-1.6Q-2,6 6,4', warna.bata, 2.4)}</g>`),
+  cabai: kotak(buahCabai(-5, 0, 1.15, campur(warna.bata, '#ffffff', 0.05)) + buahCabai(7, 1, 1.05)),
+  terong: kotak(buahTerong(-1, 1, 1.15)), jagung: kotak(buahJagung(0, 1, 1.1)),
+  bibitCabai: kotak(bungkusIsi(buahCabai)), bibitTerong: kotak(bungkusIsi(buahTerong)), bibitJagung: kotak(bungkusIsi(buahJagung)),
+  bakul: kotak(g('M-13,-3C-12,-19 12,-19 13,-3', U, 5) + g('M-13,-3C-12,-19 12,-19 13,-3', '#C08D52', 2.6) + p('M-17,-4H17L13,15Q0,19 -13,15Z', '#C08D52') + g('M-15,2H15M-14.4,8H14.4', U, 1.1, 0.6) + g('M-9,-4L-7,16M-3,-4L-2,17M3,-4L2,17M9,-4L7,16', U, 1.1, 0.5) + p('M-18.5,-6H18.5V-2H-18.5Z', warna.kunyit)),
+  gembor: kotak(g('M8,-8C20,-10 20,8 9,8', U, 4.8) + g('M8,-8C20,-10 20,8 9,8', '#6E9C8E', 2.4) + p('M-8,4L-20,-9L-17,-11L-8,-3Z', '#6E9C8E') + p('M-22.5,-7L-16,-14L-14,-11L-20.5,-4.6Z', warna.kunyit, 1.3) + p('M-9,-8H10L11,12Q0,16 -10,12Z', warna.sungai) + p('M-9,-8H10L10.4,-4H-9.2Z', '#6E9C8E', 1.2)),
+  joran: kotak(g('M-14,17L15,-16', U, 5) + g('M-14,17L15,-16', '#C2A05E', 2.6) + g('M15,-16Q18,-6 14,3', U, 1.2) + `<circle cx="14" cy="6" r="3.6" fill="${warna.bata}" stroke="${U}" stroke-width="1.4"/>`),
+  bantal: kotak(p('M-17,-7Q0,-12 17,-7Q20,1 17,10Q0,14 -17,10Q-20,1 -17,-7Z', warna.beras) + p('M-9,-9.4Q0,-10.6 9,-9.4L9,12Q0,13 -9,12Z', warna.sungai, 1.2) + g('M-5,-6l3,4l-3,4l3,4l-3,3M4,-6l3,4l-3,4l3,4l-3,3', warna.beras, 1.5)),
+  pelampung: () => { const k = new Kanvas(); k.b = [-7, -14, 7, 5]; k.mentah(g('M0,-6V-12', U, 2.4) + p('M-4.6,0A4.6,5 0 0 1 4.6,0Z', warna.bata, 1.3) + p('M-4.6,0A4.6,3.4 0 0 0 4.6,0Z', warna.beras, 1.3)); return k; },
+  tunas: tanaman(rimbun(0, [daun(-8, -8, hijau), daun(8, -8, hijau), daun(0, -10, hijauMuda)]), 14),
+  cabai2: tanaman(rimbun(-3, [daun(-13, -8, hijauTua), daun(13, -8, hijauTua), daun(-8, -14, hijau), daun(8, -14, hijau), daun(0, -17, hijauMuda)]), 26),
+  cabai3: tanaman(semakBuah(buahCabai(-9, -11, 0.62) + buahCabai(8, -15, 0.62) + buahCabai(1, -7, 0.62)), 38),
+  terong2: tanaman(rimbun(-3, [daun(-16, -5, hijauTua, 1.2), daun(16, -5, hijauTua, 1.2), daun(-10, -14, hijau, 1.3), daun(10, -14, hijau, 1.3), daun(0, -15, hijauMuda)]), 26),
+  terong3: tanaman(semakBuah(buahTerong(-8, -9, 0.72) + buahTerong(8, -11, 0.72)), 38),
+  jagung2: tanaman(batangJagung(26, ''), 44),
+  jagung3: tanaman(batangJagung(44, buahJagung(6, -21, 0.62) + g('M0,-44l-5,-9M0,-44l0,-12M0,-44l5,-9', U, 3.6) + g('M0,-44l-5,-9M0,-44l0,-12M0,-44l5,-9', warna.kunyit, 1.8)), 62),
+};
+function bungkusIsi(buah) {
+  return p('M-11,-13L-8,-15.5L-5,-13L-2,-15.5L1,-13L4,-15.5L7,-13L10,-15.5L11,-13V16H-11Z', '#D8BE8C') + p('M-11,-9H11V-6H-11Z', warna.sungai, 1.1) + buah(0, 5, 0.62);
+}
+module.exports = { sprite };

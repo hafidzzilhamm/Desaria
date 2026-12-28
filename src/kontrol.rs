@@ -1,19 +1,73 @@
-//! Kontrol: papan ketik, atau geser jari / tetikus di mana saja seperti stik.
+//! Kontrol: papan ketik, jari, dan tetikus.
+//! Tekanan baru ditawarkan dulu ke tombol lewat `ketuk`; sisanya menjadi stik.
 
 use macroquad::prelude::*;
 
 const JANGKAUAN: f32 = 52.0;
+const TETIKUS: u64 = u64::MAX;
 
 #[derive(Default)]
-pub struct Stik {
-    pegang: Option<(Option<u64>, Vec2, Vec2)>, // (jari atau tetikus, titik awal, titik kini)
+pub struct Kontrol {
+    pegang: Vec<(u64, Vec2)>,         // semua jari yang menempel di layar
+    baru: Option<(u64, Vec2)>,        // tekanan baru yang belum dipakai tombol
+    stik: Option<(u64, Vec2)>,        // jari yang memegang stik dan titik awalnya
     pub sentuh: bool,
 }
 
-impl Stik {
+impl Kontrol {
+    /// Dipanggil sekali di awal tiap gambar.
+    pub fn perbarui(&mut self) {
+        // Macroquad memberi posisi sentuhan dalam piksel fisik, beda dengan tetikus
+        let jari: Vec<Touch> = touches();
+        self.sentuh |= !jari.is_empty();
+        let mut kini: Vec<(u64, Vec2, bool)> = jari
+            .iter()
+            .map(|t| (t.id, t.position / screen_dpi_scale(), !matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled)))
+            .collect();
+        if is_mouse_button_down(MouseButton::Left) || is_mouse_button_pressed(MouseButton::Left) {
+            kini.push((TETIKUS, mouse_position().into(), true));
+        }
+        self.baru = kini
+            .iter()
+            .find(|(id, ..)| !self.pegang.iter().any(|(lama, _)| lama == id))
+            .map(|&(id, p, _)| (id, p));
+        self.pegang = kini.iter().filter(|t| t.2).map(|&(id, p, _)| (id, p)).collect();
+        if self.stik.is_some_and(|(id, _)| !self.pegang.iter().any(|p| p.0 == id)) {
+            self.stik = None;
+        }
+    }
+
+    /// True kalau ada tekanan baru di dalam kotak.
+    pub fn ketuk(&mut self, kotak: Rect) -> bool {
+        let kena = self.baru.is_some_and(|(_, p)| kotak.contains(p));
+        if kena {
+            self.baru = None;
+        }
+        kena
+    }
+
+    /// Tekanan baru di mana saja, atau tombol aksi.
+    pub fn tekan(&mut self) -> bool {
+        self.baru.take().is_some() || self.tombol_aksi()
+    }
+
+    pub fn tombol_aksi(&self) -> bool {
+        [KeyCode::E, KeyCode::Space, KeyCode::Enter].into_iter().any(is_key_pressed)
+    }
+
+    pub fn tahan(&self) -> bool {
+        !self.pegang.is_empty() || [KeyCode::E, KeyCode::Space, KeyCode::Enter].into_iter().any(is_key_down)
+    }
+
+    pub fn lepas_stik(&mut self) {
+        self.stik = None;
+    }
+
     /// Arah di layar dengan panjang 0 sampai 1.
-    pub fn baca(&mut self) -> Vec2 {
-        self.perbarui();
+    pub fn arah(&mut self) -> Vec2 {
+        if self.stik.is_none() {
+            self.stik = self.baru.take();
+        }
         let tekan = |a, b| (is_key_down(a) || is_key_down(b)) as i32 as f32;
         let tombol = vec2(
             tekan(KeyCode::D, KeyCode::Right) - tekan(KeyCode::A, KeyCode::Left),
@@ -22,7 +76,7 @@ impl Stik {
         if tombol != Vec2::ZERO {
             return tombol.normalize();
         }
-        let Some((_, awal, kini)) = self.pegang else {
+        let Some((awal, kini)) = self.titik_stik() else {
             return Vec2::ZERO;
         };
         let tarik = (kini - awal) / JANGKAUAN;
@@ -33,42 +87,14 @@ impl Stik {
         vec2(tarik.x, tarik.y * 2.0).normalize() * tarik.length().clamp(0.45, 1.0)
     }
 
-    fn perbarui(&mut self) {
-        let jari = jari();
-        if !jari.is_empty() {
-            self.sentuh = true;
-        }
-        self.pegang = match self.pegang {
-            Some((Some(id), awal, _)) => jari
-                .iter()
-                .find(|t| t.id == id && !lepas(t))
-                .map(|t| (Some(id), awal, t.position)),
-            Some((None, awal, _)) if is_mouse_button_down(MouseButton::Left) => {
-                Some((None, awal, mouse_position().into()))
-            }
-            _ => jari
-                .iter()
-                .find(|t| !lepas(t))
-                .map(|t| (Some(t.id), t.position, t.position))
-                .or_else(|| {
-                    let p = mouse_position().into();
-                    is_mouse_button_pressed(MouseButton::Left).then_some((None, p, p))
-                }),
-        };
+    fn titik_stik(&self) -> Option<(Vec2, Vec2)> {
+        let (id, awal) = self.stik?;
+        let (_, kini) = self.pegang.iter().find(|p| p.0 == id)?;
+        Some((awal, *kini))
     }
 
-    /// Dipakai di layar judul.
-    pub fn mulai_ditekan(&mut self) -> bool {
-        let diketuk = touches().iter().any(|t| t.phase == TouchPhase::Ended);
-        self.sentuh |= diketuk;
-        diketuk
-            || is_mouse_button_pressed(MouseButton::Left)
-            || is_key_pressed(KeyCode::Enter)
-            || is_key_pressed(KeyCode::Space)
-    }
-
-    pub fn gambar(&self) {
-        let Some((_, awal, kini)) = self.pegang else {
+    pub fn gambar_stik(&self) {
+        let Some((awal, kini)) = self.titik_stik() else {
             return;
         };
         let ujung = awal + (kini - awal).clamp_length_max(JANGKAUAN);
@@ -77,18 +103,4 @@ impl Stik {
         draw_circle(ujung.x, ujung.y, 21.0, Color::new(0.96, 0.90, 0.78, 0.85));
         draw_circle_lines(ujung.x, ujung.y, 21.0, 2.5, crate::tampilan::ULIN);
     }
-}
-
-/// Sentuhan dalam ukuran layar. Macroquad memberinya dalam piksel fisik,
-/// berbeda dengan posisi tetikus.
-fn jari() -> Vec<Touch> {
-    let mut semua = touches();
-    for t in &mut semua {
-        t.position /= screen_dpi_scale();
-    }
-    semua
-}
-
-fn lepas(t: &Touch) -> bool {
-    matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled)
 }

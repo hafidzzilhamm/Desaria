@@ -28,7 +28,7 @@ const BENDA = [
   ['papanNama', 12.2, 18.4, [0, -0.1, 1.4, 0.1], 0.5],
 ];
 const pohon = (nama, x, y, r = 0.28, t = 1.6) => BENDA.push([nama, x, y, [-r, -r, r, r], t]);
-for (const [x, y] of [[3, 21.3], [11.4, 21.2], [20.7, 21.4], [28.6, 21.2], [16.2, 13.1], [27.4, 7.4]]) pohon(x % 2 > 1 ? 'kelapa1' : 'kelapa2', x, y, 0.22, 1.2);
+for (const [x, y] of [[3, 21.3], [6.4, 21.2], [22.2, 21.4], [28.6, 21.2], [16.2, 13.1], [27.4, 7.4]]) pohon(x % 2 > 1 ? 'kelapa1' : 'kelapa2', x, y, 0.22, 1.2);
 for (const [x, y] of [[2.6, 11.7], [3.9, 11.9], [12.7, 5.2], [28.3, 16.6], [28.2, 12.4], [5, 4.6]]) pohon('pisang', x, y, 0.35, 0.9);
 for (const [x, y] of [[12.3, 13.2], [20.9, 12.3], [26.3, 4.2]]) pohon('rambutan', x, y, 0.32, 1.9);
 for (const [x, y] of [[4.3, 7.4], [16, 5.2], [25.3, 11.9]]) pohon('rindang', x, y, 0.32, 1.9);
@@ -50,7 +50,13 @@ const luar = (x, y) => x < 1.7 || y < 1.7 || x > 30.3;
     BENDA.push(['rumbia' + (1 + Math.floor(r() * 2)), x + 0.3, tepiJauh(x) - 0.1]);
   }
 }
-for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) BENDA.push(['sayur', 3.1 + i * 1, 13.6 + j * 0.58]);
+for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) BENDA.push(['petak', 3.08 + i * 1, 13.6 + j * 0.58]); // diisi tanaman oleh game
+
+// Jendela yang menyala malam hari: [x, y, z, besar]
+const LAMPU = [
+  [8.05, 15.95, 1.35, 1], [10.7, 15.95, 1.35, 1], [18.3, 17.0, 1.2, 1.7], [23.2, 15.95, 1.35, 1],
+  [6.95, 6.15, 1.35, 1], [9.6, 6.15, 1.35, 1], [19.5, 7.2, 1.7, 1.2], [22.3, 7.2, 1.7, 1.2], [23.8, 5.5, 1.5, 0.8],
+];
 
 // Sel tabrakan: '.' boleh diinjak, '~' air, '#' terhalang
 function sel(x, y) {
@@ -131,4 +137,4 @@ function tanah() {
   s.push(`<g fill="#2F4F4E" opacity=".34">${bayang.join('')}</g>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LEBAR}" height="${TINGGI}" viewBox="${-LEBAR / 2} 0 ${LEBAR} ${TINGGI}">${s.join('')}</svg>`;
 }
-module.exports = { UKURAN, SEL, LEBAR, TINGGI, BENDA, petak, tanah };
+module.exports = { UKURAN, SEL, LEBAR, TINGGI, BENDA, LAMPU, petak, tanah };

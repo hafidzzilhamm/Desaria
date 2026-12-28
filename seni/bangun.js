@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const akar = path.join(__dirname, '..'), aset = path.join(akar, 'aset');
 const peta = require('./peta'), orang = require('./orang'), logo = require('./logo');
-const sprite = { ...require('./bangunan'), ...require('./alam').sprite };
+const sprite = { ...require('./bangunan'), ...require('./alam').sprite, ...require('./ikon').sprite };
 const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
 
 (async () => {
@@ -38,6 +38,7 @@ const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
 
   const urut = peta.BENDA.map(([nama, px, py, t]) => { const q = t || [0, 0, 0, 0]; return [nama, px, py, ...q]; });
   fs.writeFileSync(path.join(aset, 'letak.txt'), urut.map((u) => u.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')).join('\n') + '\n');
+  fs.writeFileSync(path.join(aset, 'lampu.txt'), peta.LAMPU.map((v) => v.join(' ')).join('\n') + '\n');
   fs.writeFileSync(path.join(aset, 'pijakan.txt'), peta.petak().join('\n') + '\n');
 
   const dl = path.join(__dirname, 'logo');

@@ -12,7 +12,11 @@ Dibuat dengan Rust, [Macroquad](https://macroquad.rs), dan WebAssembly.
 - Tokoh yang bisa berjalan, digambar berlapis (badan, baju, rambut)
 - Kontrol geser jari atau tetikus, WASD, dan tombol panah
 
-Memancing, berkebun, warga, dan cerita masih dikerjakan.
+- Memancing: enam jenis ikan sungai, beda peluang siang dan malam
+- Berkebun: cabai, terong, dan jagung, disiram tiap hari sampai panen
+- Energi, jam, malam hari, dan tidur. Satu hari lamanya 12 menit
+
+Warung, warga, simpan permainan, dan cerita masih dikerjakan.
 
 ## Menjalankan
 
@@ -22,7 +26,9 @@ rustup target add wasm32-unknown-unknown
 python3 -m http.server -d docs
 ```
 
-Lalu buka `http://localhost:8000`. `cargo test` memeriksa bahwa semua tempat penting bisa dicapai dengan jalan kaki.
+Lalu buka `http://localhost:8000`. `cargo test` memeriksa aturan kebun, energi, memancing, dan apakah semua tempat penting bisa dicapai.
+
+Tombol di PC: `E` aksi, `Q` ganti bibit, `B` bakul.
 
 ## Isi folder
 
