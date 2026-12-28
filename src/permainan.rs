@@ -779,7 +779,7 @@ impl Permainan {
         let kena = match &pancing.tahap {
             Tahap::Tarik(t) => titik.zip(t.giliran()).is_some_and(|(p, b)| {
                 let (q, r) = tampilan::letak_bulatan(b.letak);
-                p.distance(q) < r * 1.5 // sedikit lebih luas dari gambarnya, untuk jari
+                p.distance(q) < r * 1.6 // sedikit lebih luas dari gambarnya, untuk jari
             }),
             _ => titik.is_some(),
         };
@@ -829,7 +829,7 @@ impl Permainan {
                 return;
             }
             Hasil::TerlaluLambat => "Umpannya habis dimakan",
-            Hasil::Lepas => "Ikannya lepas. Coba lagi, tunggu cincinnya pas",
+            Hasil::Lepas => "Ikannya lepas. Coba lagi, tunggu bulatannya hijau",
         };
         Bunyi::Lepas.main();
         self.pesan = Some((pesan.to_string(), 0.0));
@@ -918,7 +918,10 @@ impl Permainan {
                 self.petunjuk_awal();
             }
             Layar::Mancing(p, _) => match &p.tahap {
-                Tahap::Lempar(_) | Tahap::Tunggu { .. } => self.ui.petunjuk("Tunggu pelampungnya tenggelam", 1.0),
+                Tahap::Lempar(_) | Tahap::Tunggu { .. } => {
+                    let baru = self.dunia.belum_pernah_dapat_ikan();
+                    self.ui.petunjuk(if baru { "Nanti ketuk tiap bulatan waktu warnanya hijau" } else { "Tunggu pelampungnya tenggelam" }, 1.0)
+                },
                 Tahap::Gigit(sisa) => {
                     let kepala = self.kamera.ke_layar(iso(self.tokoh.posisi) - vec2(0.0, 68.0));
                     self.ui.gigit(kepala, *sisa);

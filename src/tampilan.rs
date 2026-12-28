@@ -18,6 +18,8 @@ pub const KUNYIT: Color = Color::new(0.890, 0.639, 0.169, 1.0);
 pub const BATA: Color = Color::new(0.710, 0.325, 0.184, 1.0);
 pub const SUNGAI: Color = Color::new(0.247, 0.455, 0.439, 1.0);
 
+const HIJAU: Color = Color::new(0.64, 0.82, 0.31, 1.0);
+
 const TEPI: f32 = 14.0;
 
 /// Ukuran tombol dan tulisan menyesuaikan layar.
@@ -73,9 +75,9 @@ fn papan_tarikan() -> Rect {
 /// Titik tengah dan jari-jari satu bulatan di layar.
 pub fn letak_bulatan(letak: Vec2) -> (Vec2, f32) {
     let (l, t, s) = (screen_width(), screen_height(), skala());
-    let r = 35.0 * s;
-    let (atas, bawah) = (papan_tarikan().bottom() + r + 14.0, t - r - 26.0 * s);
-    let setengah = vec2((l / 2.0 - r - 18.0).min(230.0 * s), ((bawah - atas) / 2.0).min(180.0 * s));
+    let r = (50.0 * s).min(t * 0.11);
+    let (atas, bawah) = (papan_tarikan().bottom() + r + 14.0, t - r - 10.0 * s);
+    let setengah = vec2((l / 2.0 - r - 10.0).min(250.0 * s), ((bawah - atas) / 2.0).min(210.0 * s));
     (vec2(l / 2.0, (atas + bawah) / 2.0) + letak * setengah, r)
 }
 
@@ -679,7 +681,7 @@ impl Tampilan {
 
         let k = papan_tarikan();
         self.papan(k, 1.0);
-        self.batang(Rect::new(k.x + 14.0 * s, k.y + 17.0 * s, k.w - 128.0 * s, 11.0 * s), t.selesai(), SUNGAI);
+        self.batang(Rect::new(k.x + 14.0 * s, k.y + 17.0 * s, k.w - 142.0 * s, 11.0 * s), t.selesai(), SUNGAI);
         for i in 0..t.nyawa {
             atlas.gambar("pelampung", vec2(k.right() - (18.0 + i as f32 * 23.0) * s, k.y + 30.0 * s), 1.1 * s, WHITE);
         }
@@ -703,12 +705,15 @@ impl Tampilan {
             let Some((nilai, kapan)) = b.nilai else {
                 let sisa = (b.saat - t.umur) / t.muncul;
                 let a = ((1.0 - sisa) * t.muncul / 0.18).clamp(0.0, 1.0);
+                // Hijau berarti sekarang waktunya
+                let kini = i == giliran && t.saatnya();
+                let r = if kini { r * 1.06 } else { r };
                 bulat(r + 3.0 * s, alfa(ULIN, a));
-                bulat(r, alfa(if i == giliran { KUNYIT } else { BERAS }, a));
-                self.tulis(&(i + 1).to_string(), p.x, p.y, 26.0 * s, 0.5, alfa(ULIN, a));
+                bulat(r, alfa(if kini { HIJAU } else if i == giliran { KUNYIT } else { BERAS }, a));
+                self.tulis(&(i + 1).to_string(), p.x, p.y, 34.0 * s, 0.5, alfa(ULIN, a));
                 let r = r * (1.0 + 1.6 * sisa.max(0.0));
                 cincin(r + 1.5 * s, 7.0 * s, alfa(ULIN, a));
-                cincin(r, 4.0 * s, alfa(BERAS, a));
+                cincin(r, 4.0 * s, alfa(if kini { HIJAU } else { BERAS }, a));
                 continue;
             };
             let u = (t.umur - kapan) / 0.45;
@@ -716,7 +721,7 @@ impl Tampilan {
                 continue;
             }
             let (teks, warna) = match nilai {
-                Nilai::Pas => ("Pas!", KUNYIT),
+                Nilai::Pas => ("Pas!", HIJAU),
                 Nilai::Lumayan => ("Lumayan", BERAS),
                 Nilai::Meleset => ("Meleset", Color::from_hex(0xE27A55)),
             };
@@ -730,8 +735,8 @@ impl Tampilan {
             }
             self.tulis(teks, p.x, y, 20.0 * s, 0.5, alfa(warna, 1.0 - u * u));
         }
-        if petunjuk {
-            self.papan_teks("Ketuk bulatan waktu cincinnya pas", l / 2.0, screen_height() - 34.0 * s, 15.0, 1.0);
+        if petunjuk && giliran == 0 {
+            self.papan_teks("Ketuk waktu bulatannya hijau", l / 2.0, screen_height() - 34.0 * s, 15.0, 1.0);
         }
     }
 

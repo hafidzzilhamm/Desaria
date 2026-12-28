@@ -136,7 +136,7 @@ pub static LANGKAH: [Langkah; 28] = [
         (Aku, "Inggih, Kai. Kai masih ingat ulun?"),
         (Warga(USUP), "Ikam yang dulu melepas semua umpan Kai karena kasihan. Mana bisa lupa."),
         (Warga(USUP), "Joran di tanganmu itu joran abahmu. Kai yang meraut bambunya."),
-        (Warga(USUP), "Dengar. Iwak itu menarik ada iramanya. Tunggu cincinnya pas di bulatan, baru ketuk. Jangan buru-buru."),
+        (Warga(USUP), "Dengar. Iwak itu menarik ada iramanya. Tunggu bulatannya hijau, baru ketuk. Jangan buru-buru."),
         (Warga(USUP), "Abahmu perlu tiga bulan buat paham itu. Coba lima ekor, Kai lihat dari sini."),
     ]),
     langkah(1, "Tangkap 5 ikan", Hitung(Hal::Ikan, 5), &[

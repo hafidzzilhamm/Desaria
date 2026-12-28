@@ -6,10 +6,10 @@ use macroquad::math::{vec2, Vec2};
 use macroquad::rand::RandGenerator;
 
 pub const WAKTU_GIGIT: f32 = 1.4;
-pub const NYAWA: u32 = 3;
-const JARAK_PAS: f32 = 0.13; // detik, sebelum atau sesudah saat yang tepat
-const JARAK_LUMAYAN: f32 = 0.28;
-const JARAK_CEPAT: f32 = 0.5; // ketukan yang lebih awal dari ini diabaikan, bukan dihitung meleset
+const NYAWA: u32 = 4;
+const JARAK_PAS: f32 = 0.2; // detik, sebelum atau sesudah saat yang tepat
+const JARAK_LUMAYAN: f32 = 0.4;
+const JARAK_CEPAT: f32 = 0.6; // ketukan yang lebih awal dari ini diabaikan, bukan dihitung meleset
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Nilai {
@@ -97,10 +97,10 @@ impl Pancing {
 impl Tarikan {
     /// Ikan yang lebih kuat bulatannya lebih banyak dan lebih rapat.
     fn baru(kuat: f32, joran_kuning: bool, acak: &RandGenerator) -> Self {
-        let muncul = 1.25 - kuat * 0.3;
-        let jeda = 0.85 - kuat * 0.27;
+        let muncul = 1.4 - kuat * 0.25;
+        let jeda = 1.0 - kuat * 0.2;
         let (mut saat, mut kotak) = (muncul + 0.15, vec![4]);
-        let bulatan = (0..4 + (kuat * 5.0).round() as usize)
+        let bulatan = (0..4 + (kuat * 4.0).round() as usize)
             .map(|i| {
                 if i > 0 {
                     // Satu petak dari 3 x 3, tidak mengulang dua petak terakhir supaya tidak bertumpuk
@@ -109,7 +109,7 @@ impl Tarikan {
                     saat += jeda * if acak.gen_range(0.0, 1.0) < 0.25 { 1.5 } else { 1.0 };
                 }
                 let k = kotak[i];
-                let geser = vec2(acak.gen_range(-0.12, 0.12), acak.gen_range(-0.12, 0.12));
+                let geser = vec2(acak.gen_range(-0.05, 0.05), acak.gen_range(-0.05, 0.05));
                 let letak = vec2((k % 3 - 1) as f32, (k / 3 - 1) as f32) * 0.88 + geser;
                 Bulatan { letak, saat, nilai: None }
             })
@@ -121,6 +121,11 @@ impl Tarikan {
     /// Bulatan yang sedang giliran diketuk.
     pub fn giliran(&self) -> Option<&Bulatan> {
         self.bulatan.iter().find(|b| b.nilai.is_none())
+    }
+
+    /// Bulatan giliran sudah boleh diketuk dan nilainya pasti Pas.
+    pub fn saatnya(&self) -> bool {
+        self.giliran().is_some_and(|b| (self.umur - b.saat).abs() <= JARAK_PAS * self.longgar)
     }
 
     pub fn selesai(&self) -> f32 {
@@ -206,14 +211,14 @@ mod tes {
     #[test]
     fn tingkat_kesulitan() {
         for ikan in &IKAN {
-            let (santai, asal) = (peluang(ikan, 0.25, false), peluang(ikan, 0.5, false));
-            let kuning = peluang(ikan, 0.5, true);
+            let (santai, asal) = (peluang(ikan, 0.4, false), peluang(ikan, 0.65, false));
+            let kuning = peluang(ikan, 0.65, true);
             println!("{:?}: santai {:.0}% {:.1} dtk, asal {:.0}%, asal joran kuning {:.0}%", ikan.barang, santai.0, santai.1, asal.0, kuning.0);
             assert!(santai.0 >= 97.0, "{:?} terlalu susah: {santai:?}", ikan.barang);
             assert!(santai.1 < 14.0, "{:?} terlalu lama: {santai:?}", ikan.barang);
             assert!(kuning.0 >= asal.0, "joran kuning tidak membantu {:?}", ikan.barang);
             if ikan.kuat >= 0.7 {
-                assert!(asal.0 <= 60.0, "{:?} terlalu gampang: {asal:?}", ikan.barang);
+                assert!(asal.0 <= 80.0, "{:?} terlalu gampang: {asal:?}", ikan.barang);
             }
         }
     }
@@ -250,7 +255,7 @@ mod tes {
             for (i, b) in t.bulatan.iter().enumerate() {
                 assert!(b.letak.abs().max_element() <= 1.0);
                 for c in &t.bulatan[i + 1..(i + 3).min(t.bulatan.len())] {
-                    assert!((b.letak - c.letak).abs().max_element() > 0.6);
+                    assert!((b.letak - c.letak).abs().max_element() > 0.75);
                 }
             }
         }
