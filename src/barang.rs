@@ -135,6 +135,28 @@ impl Ikan {
         (harga / 100.0).round().max(1.0) as u32 * 100
     }
 
+    /// Kapan paling mudah didapat, untuk album.
+    pub fn waktu(&self) -> &'static str {
+        match self.siang / self.malam {
+            n if n > 1.6 => "Banyak di siang hari",
+            n if n < 0.6 => "Banyak di malam hari",
+            _ => "Ada siang dan malam",
+        }
+    }
+
+    /// Sebaris cerita di album.
+    pub fn cerita(&self) -> &'static str {
+        match self.barang {
+            Seluang => "Enak digoreng garing",
+            Sapat => "Sering dijadikan ikan asin",
+            Papuyu => "Bisa merayap di darat",
+            Haruan => "Lauk ketupat Kandangan",
+            Baung => "Berkumis, tidak bersisik",
+            Patin => "Paling berat di sungai ini",
+            _ => "",
+        }
+    }
+
     /// "Patin besar", "Patin", atau "Patin kecil", dibanding ikan sejenisnya.
     pub fn sebutan(&self, panjang: f32) -> String {
         let (kecil, besar) = self.panjang;

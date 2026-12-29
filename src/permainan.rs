@@ -36,6 +36,7 @@ enum Layar {
     BuatTokoh { ganti: bool }, // ganti: dibuka dari rumah untuk ganti baju
     Main,
     Bakul,
+    Album,
     Warung { beli: bool, pasar: bool },
     Bicara { kata: Vec<(Siapa, String)>, ke: usize, umur: f32, lalu: Lalu },
     Rumah,
@@ -45,7 +46,7 @@ enum Layar {
     Bab { umur: f32 },
     Tamat { umur: f32 },
     Mancing(Pancing, Vec2),
-    Tangkapan { ikan: &'static Ikan, panjang: f32, rekor: bool, pas: bool, umur: f32 },
+    Tangkapan { ikan: &'static Ikan, panjang: f32, catatan: &'static str, umur: f32 },
     Tidur { umur: f32, ketiduran: bool },
 }
 
@@ -179,7 +180,7 @@ impl Permainan {
         // Bunyi klik untuk tombol yang membuka atau menutup papan
         let sebelum = std::mem::discriminant(&self.layar);
         self.maju_layar(dt);
-        let papan = |l: &Layar| matches!(l, Layar::Bakul | Layar::Warung { .. } | Layar::Rumah | Layar::Catatan | Layar::Peta | Layar::Setelan { .. } | Layar::BuatTokoh { .. });
+        let papan = |l: &Layar| matches!(l, Layar::Bakul | Layar::Album | Layar::Warung { .. } | Layar::Rumah | Layar::Catatan | Layar::Peta | Layar::Setelan { .. } | Layar::BuatTokoh { .. });
         if std::mem::discriminant(&self.layar) != sebelum && (papan(&self.layar) || matches!(self.layar, Layar::Main | Layar::Judul { .. })) {
             Bunyi::Klik.main();
         }
@@ -238,6 +239,9 @@ impl Permainan {
         } else if self.layar_penuh.is_some() && c.ketuk(k.saklar[1]) {
             web::ganti_layar_penuh();
             Bunyi::Klik.main();
+        } else if !dari_judul && (c.ketuk(k.bareng) || is_key_pressed(KeyCode::M)) {
+            self.layar = Layar::Main;
+            web::bareng_buka();
         } else if !dari_judul && c.ketuk(k.judul) {
             self.ke_judul();
         } else if c.ketuk(k.tutup)
@@ -311,6 +315,11 @@ impl Permainan {
                     self.layar = Layar::Main;
                 }
             }
+            Layar::Album => {
+                if self.kontrol.tekan() || is_key_pressed(KeyCode::I) || is_key_pressed(KeyCode::Escape) {
+                    self.layar = Layar::Main;
+                }
+            }
             Layar::Bab { umur } => {
                 *umur += dt;
                 if *umur > 3.2 || (*umur > 0.8 && self.kontrol.tekan()) {
@@ -325,7 +334,9 @@ impl Permainan {
                 }
             }
             Layar::Bakul => {
-                if self.kontrol.tekan() || is_key_pressed(KeyCode::B) || is_key_pressed(KeyCode::Escape) {
+                if self.kontrol.ketuk(tampilan::tata_bakul(&self.dunia).2) || is_key_pressed(KeyCode::I) {
+                    self.layar = Layar::Album;
+                } else if self.kontrol.tekan() || is_key_pressed(KeyCode::B) || is_key_pressed(KeyCode::Escape) {
                     self.layar = Layar::Main;
                 }
             }
@@ -703,10 +714,10 @@ impl Permainan {
         siap.filter(|w| w.ada(self.dunia.menit))
     }
 
-    /// Tombol main bareng dan sapaan. True kalau ada yang ditekan.
+    /// Papan main bareng dan tombol sapaan. True kalau ada yang ditekan.
     fn tombol_bareng(&mut self) -> bool {
         let c = &mut self.kontrol;
-        if c.ketuk(tampilan::tombol_bareng()) || is_key_pressed(KeyCode::M) {
+        if is_key_pressed(KeyCode::M) {
             c.lepas_stik();
             web::bareng_buka();
             return true;
@@ -756,6 +767,10 @@ impl Permainan {
         if self.kontrol.ketuk(tampilan::tombol_bakul()) || is_key_pressed(KeyCode::B) {
             self.kontrol.lepas_stik();
             self.layar = Layar::Bakul;
+            return;
+        }
+        if is_key_pressed(KeyCode::I) {
+            self.layar = Layar::Album;
             return;
         }
         if self.kontrol.ketuk(tampilan::tombol_setelan()) || is_key_pressed(KeyCode::P) || is_key_pressed(KeyCode::Escape) {
@@ -973,8 +988,9 @@ impl Permainan {
                 let (kecil, besar) = ikan.panjang;
                 // Makin banyak ketukan yang pas, makin besar kemungkinan ikannya besar
                 let panjang = kecil + (besar - kecil) * rand::gen_range(0.0f32, 1.0).powf(2.5 - 1.8 * mutu);
-                let rekor = self.dunia.catat_ikan(ikan.barang, panjang);
-                self.layar = Layar::Tangkapan { ikan, panjang, rekor, pas: mutu > 0.99, umur: 0.0 };
+                let biasa = if mutu > 0.99 { "semua ketukan pas" } else { "" };
+                let catatan = self.dunia.catat_ikan(ikan.barang, panjang).unwrap_or(biasa);
+                self.layar = Layar::Tangkapan { ikan, panjang, catatan, umur: 0.0 };
                 return;
             }
             Hasil::TerlaluLambat => "Umpannya habis dimakan",
@@ -1026,7 +1042,7 @@ impl Permainan {
         match self.layar {
             Layar::Judul { yakin } => return self.ui.judul(self.tulisan_judul(yakin), &self.atlas),
             Layar::Setelan { dari_judul: true, .. } => {
-                return self.ui.setelan(self.setelan, self.layar_penuh, false, &self.atlas);
+                return self.ui.setelan(self.setelan, self.layar_penuh, None, &self.atlas);
             }
             Layar::BuatTokoh { ganti } => {
                 return self.ui.buat_tokoh(&self.rupa, &self.nama, &self.tokoh, &self.lembar_tokoh, ganti);
@@ -1071,7 +1087,7 @@ impl Permainan {
                 if self.setelan.peta {
                     self.ui.peta_kecil(&self.tanda_peta(), sentuh);
                 }
-                self.ui.tombol_bareng(&self.bareng, self.pilih_sapa, &self.atlas, sentuh);
+                self.ui.tombol_kanan(self.bareng.nyala, self.pilih_sapa, &self.atlas, sentuh);
                 if let Some(aksi) = aksi {
                     let (teks, ikon) = match aksi {
                         Aksi::Rumah if self.dunia.malam() => ("Tidur", "bantal"),
@@ -1107,16 +1123,15 @@ impl Permainan {
             _ => {}
         }
         match &self.layar {
-            Layar::Bakul => self.ui.bakul(&self.dunia, &self.atlas),
+            Layar::Bakul => self.ui.bakul(&self.dunia, &self.atlas, sentuh),
+            Layar::Album => self.ui.album(&self.dunia),
             Layar::Warung { beli, pasar } => self.ui.warung(&self.dunia, *beli, *pasar, &self.atlas),
             Layar::Rumah => self.ui.rumah(&self.dunia, &self.atlas),
             Layar::Catatan => self.ui.catatan(&self.dunia, &self.atlas),
             Layar::Peta => self.ui.peta_besar(&self.tanda_peta()),
-            Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.layar_penuh, true, &self.atlas),
+            Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.layar_penuh, Some(&self.bareng), &self.atlas),
             Layar::Bicara { .. } => self.gambar_obrolan(true),
-            Layar::Tangkapan { ikan, panjang, rekor, pas, umur } => {
-                self.ui.tangkapan(ikan, *panjang, *rekor, *pas, *umur)
-            }
+            Layar::Tangkapan { ikan, panjang, catatan, umur } => self.ui.tangkapan(ikan, *panjang, catatan, *umur),
             Layar::Tidur { umur, ketiduran } => {
                 let gelap = (umur / 0.6).min((3.0 - umur) / 0.7).clamp(0.0, 1.0);
                 let catatan = ketiduran.then_some("Kamu ketiduran di luar, badan kurang segar");
@@ -1125,7 +1140,7 @@ impl Permainan {
             }
             _ => {}
         }
-        let tertutup = matches!(self.layar, Layar::Catatan | Layar::Rumah | Layar::Peta | Layar::Setelan { .. });
+        let tertutup = matches!(self.layar, Layar::Album | Layar::Catatan | Layar::Rumah | Layar::Peta | Layar::Setelan { .. });
         if let Some((teks, umur)) = self.pesan.as_ref().filter(|_| !tertutup) {
             self.ui.pesan(teks, *umur, matches!(self.layar, Layar::Main));
         }
@@ -1276,7 +1291,8 @@ pub mod uji {
         if let Some((n, bagian)) = IKAN_KE.take() {
             let ikan = &crate::barang::IKAN[n];
             let panjang = ikan.panjang.0 + (ikan.panjang.1 - ikan.panjang.0) * bagian;
-            p.layar = Layar::Tangkapan { ikan, panjang, rekor: bagian > 0.9, pas: false, umur: 0.0 };
+            let catatan = p.dunia.catat_ikan(ikan.barang, panjang).unwrap_or("");
+            p.layar = Layar::Tangkapan { ikan, panjang, catatan, umur: 0.0 };
         }
         if HUJAN.take() {
             p.dunia.hujan = (p.dunia.menit + 1.0, p.dunia.menit + 400.0);
@@ -1319,6 +1335,7 @@ pub mod uji {
             Layar::Catatan => 9,
             Layar::Peta => 22,
             Layar::Setelan { .. } => 23,
+            Layar::Album => 24,
             Layar::Bab { .. } => 20,
             Layar::Tamat { .. } => 21,
             Layar::Warung { .. } => 6,

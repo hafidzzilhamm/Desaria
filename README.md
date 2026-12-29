@@ -17,6 +17,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
 - Memancing enam jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
 - Berat ikan dalam gram dan kilogram, dihitung dari panjangnya dengan rumus panjang-berat tiap jenis ikan. Harganya mengikuti beratnya
+- Album ikan berisi rekor berat tiap jenis. Yang belum dapat hanya kelihatan bayangannya
 - Berkebun cabai, terong, dan jagung. Tumbuhnya 30 detik sampai 1 menit, sisa waktunya tertulis di tiap tanaman
 - Hujan turun sewaktu-waktu dan menyiram kebun
 - Warung untuk menjual hasil dan membeli bibit atau makanan
@@ -25,7 +26,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Minimap, dan peta besar dengan nama tempat, letak warga, dan tujuan cerita
 - Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, dan layar penuh
 - Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
-- Main bareng sampai 8 orang lewat kode kampung
+- Main bareng sampai 8 orang lewat kode kampung, dibuka dari pengaturan
 - Musik petikan senar dan suling, suara sungai, hujan, burung, dan jangkrik
 - Satu hari lamanya 5 menit. Permainan tersimpan otomatis di browser
 
@@ -39,7 +40,9 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 | Catatan | ketuk papan tujuan | `C` |
 | Peta besar | ketuk minimap | `N` |
 | Pengaturan | tombol roda gigi | `P` atau `Esc` |
-| Bakul, main bareng, menyapa, ganti bibit | tombol di layar | `B`, `M`, `T`, `Q` |
+| Bakul, menyapa, ganti bibit | tombol di layar | `B`, `T`, `Q` |
+| Album ikan | tombol di dalam bakul | `I` |
+| Main bareng | tombol di pengaturan | `M` |
 
 ## Pembuat
 

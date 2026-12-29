@@ -1,6 +1,7 @@
 //! Keadaan permainan: hari, jam, energi, isi bakul, dan kebun.
 
 use crate::barang::{
+    Ikan, IKAN,
     Barang::{self, *},
     SEMUA,
 };
@@ -217,15 +218,33 @@ impl Dunia {
         &self.berat[b as usize]
     }
 
-    /// Memasukkan ikan ke bakul. True kalau memecahkan rekor jenis itu.
-    pub fn catat_ikan(&mut self, b: Barang, ukuran: f32) -> bool {
+    /// Panjang ikan terbesar jenis ini. Nol kalau belum pernah dapat.
+    pub fn rekor(&self, b: Barang) -> f32 {
+        self.rekor[b as usize]
+    }
+
+    /// Ikan di album, beserta panjang rekornya. Sandal tidak masuk hitungan.
+    pub fn album(&self) -> impl Iterator<Item = (&'static Ikan, f32)> + '_ {
+        IKAN.iter().filter(|i| i.barang != Sandal).map(|i| (i, self.rekor(i.barang)))
+    }
+
+    /// Memasukkan ikan ke bakul. Menghasilkan catatan kalau tangkapannya istimewa.
+    pub fn catat_ikan(&mut self, b: Barang, ukuran: f32) -> Option<&'static str> {
         self.masukkan(b, b.ikan().map_or(0, |i| i.berat(ukuran).round() as u32));
         if b != Sandal {
             self.catat(Hal::Ikan);
         }
         let lama = self.rekor[b as usize];
         self.rekor[b as usize] = lama.max(ukuran);
-        lama > 0.0 && ukuran > lama && b != Sandal
+        if b == Sandal || ukuran <= lama {
+            None
+        } else if lama > 0.0 {
+            Some("paling berat sejauh ini")
+        } else if self.album().all(|(_, rekor)| rekor > 0.0) {
+            Some("album ikanmu lengkap")
+        } else {
+            Some("baru di album")
+        }
     }
 
     pub fn belum_pernah_dapat_ikan(&self) -> bool {
@@ -763,6 +782,19 @@ mod tes {
         assert!(d.teks_tujuan().starts_with("Acil Imah sudah pulang"));
         d.tidur(false);
         assert!(d.sudah_pulang().is_none() && d.siap());
+    }
+
+    #[test]
+    fn album_terisi_sampai_lengkap() {
+        let mut d = Dunia::baru();
+        assert_eq!((d.album().count(), d.catat_ikan(Sandal, 25.0)), (6, None));
+        assert_eq!(d.catat_ikan(Patin, 60.0), Some("baru di album"));
+        assert_eq!(d.catat_ikan(Patin, 50.0), None);
+        assert_eq!(d.catat_ikan(Patin, 70.0), Some("paling berat sejauh ini"));
+        let sisa = [Seluang, Sapat, Papuyu, Haruan, Baung].map(|b| d.catat_ikan(b, 10.0));
+        assert_eq!((sisa[3], sisa[4]), (Some("baru di album"), Some("album ikanmu lengkap")));
+        assert_eq!(d.rekor(Patin), 70.0);
+        assert!(d.album().all(|(i, _)| !i.cerita().is_empty()));
     }
 
     #[test]

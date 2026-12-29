@@ -23,6 +23,8 @@ pub const SUNGAI: Color = Color::new(0.247, 0.455, 0.439, 1.0);
 const HIJAU: Color = Color::new(0.64, 0.82, 0.31, 1.0);
 
 const TEPI: f32 = 14.0;
+const SEL_BAKUL: Vec2 = vec2(104.0, 82.0);
+const SEL_ALBUM: Vec2 = vec2(178.0, 148.0);
 
 /// Ukuran tombol dan tulisan menyesuaikan layar.
 fn skala() -> f32 {
@@ -41,20 +43,18 @@ pub fn tombol_bibit() -> Rect {
     Rect::new(a.x - a.h * 1.25 - 12.0, a.y, a.h * 1.25, a.h)
 }
 pub fn tombol_bakul() -> Rect {
-    // Di layar pendek dikecilkan supaya empat tombol berjajar tidak menyentuh tombol aksi
-    let s = (54.0 * skala()).min((tombol_aksi().y - TEPI - 58.0) / 4.0);
+    // Di layar pendek dikecilkan supaya tiga tombol berjajar tidak menyentuh tombol aksi
+    let s = (54.0 * skala()).min((tombol_aksi().y - TEPI - 42.0) / 3.0);
     Rect::new(screen_width() - s - TEPI, TEPI, s, s)
 }
 
 fn di_bawah(k: Rect) -> Rect {
     Rect::new(k.x, k.bottom() + 16.0, k.w, k.h)
 }
-pub fn tombol_bareng() -> Rect {
+pub fn tombol_setelan() -> Rect {
     di_bawah(tombol_bakul())
 }
-pub fn tombol_setelan() -> Rect {
-    di_bawah(tombol_bareng())
-}
+/// Hanya ada selama main bareng.
 pub fn tombol_sapa() -> Rect {
     di_bawah(tombol_setelan())
 }
@@ -86,13 +86,14 @@ pub struct TataSetelan {
     pub tutup: Rect,
     pub geser: [Rect; 3],
     pub saklar: [Rect; 2],
+    pub bareng: Rect,
     pub judul: Rect,
 }
 
 /// `penuh`: browsernya bisa layar penuh. `main`: dibuka saat bermain, bukan dari judul.
 pub fn tata_setelan(penuh: bool, main: bool) -> TataSetelan {
     let baris = if penuh { 5.0 } else { 4.0 };
-    let tinggi = 66.0 + baris * 44.0 + if main { 60.0 } else { 0.0 };
+    let tinggi = 66.0 + baris * 44.0 + if main { 104.0 } else { 0.0 };
     let s = skala().min((screen_height() - 24.0) / tinggi).min((screen_width() - 24.0) / 340.0);
     let k = Rect::new((screen_width() - 340.0 * s) / 2.0, (screen_height() - tinggi * s) / 2.0, 340.0 * s, tinggi * s);
     let di = |x: f32, y: f32, l: f32, t: f32| Rect::new(k.x + x * s, k.y + y * s, l * s, t * s);
@@ -102,6 +103,7 @@ pub fn tata_setelan(penuh: bool, main: bool) -> TataSetelan {
         tutup: di(290.0, 12.0, 34.0, 34.0),
         geser: std::array::from_fn(|n| di(132.0, 74.0 + n as f32 * 44.0, 148.0, 12.0)),
         saklar: std::array::from_fn(|n| di(228.0, 195.0 + n as f32 * 44.0, 96.0, 32.0)),
+        bareng: di(228.0, 63.0 + baris * 44.0, 96.0, 32.0),
         judul: di(16.0, tinggi - 56.0, 308.0, 38.0),
     }
 }
@@ -145,6 +147,20 @@ fn papan_catatan() -> (Rect, f32) {
 fn papan_tujuan(baris: usize) -> Rect {
     let s = skala();
     Rect::new(TEPI, TEPI + 98.0 * s, 222.0 * s, (30.0 + baris as f32 * 17.0) * s)
+}
+
+fn isi_bakul(d: &Dunia) -> Vec<Barang> {
+    SEMUA.into_iter().filter(|&b| d.punya(b) > 0).collect()
+}
+/// Papan bakul, jumlah kolomnya, lalu tombol album.
+pub fn tata_bakul(d: &Dunia) -> (Rect, usize, Rect) {
+    let (l, t, s) = (screen_width(), screen_height(), skala());
+    let n = isi_bakul(d).len();
+    let sel = SEL_BAKUL * s;
+    let kolom = (((l - 40.0) / sel.x) as usize).clamp(1, if t < 500.0 { 7 } else { 4 }).min(n.max(3));
+    let ukuran = vec2(kolom as f32 * sel.x + 16.0, n.div_ceil(kolom).max(1) as f32 * sel.y + 54.0 * s);
+    let k = Rect::new((l - ukuran.x) / 2.0, ((t - ukuran.y) / 2.0).max(10.0), ukuran.x, ukuran.y);
+    (k, kolom, Rect::new(k.right() - 136.0 * s, k.y + 9.0 * s, 124.0 * s, 30.0 * s))
 }
 
 /// Tiga pilihan di panel rumah, lalu tombol tutup.
@@ -331,8 +347,9 @@ impl Tampilan {
         atlas.gambar(ikon, k.center() - vec2(0.0, 2.0), k.w / 50.0, WHITE);
     }
 
-    pub fn setelan(&self, mut isi: Setelan, penuh: Option<bool>, main: bool, atlas: &Atlas) {
-        let k = tata_setelan(penuh.is_some(), main);
+    /// `bareng` kosong kalau dibuka dari layar judul.
+    pub fn setelan(&self, mut isi: Setelan, penuh: Option<bool>, bareng: Option<&Bareng>, atlas: &Atlas) {
+        let k = tata_setelan(penuh.is_some(), bareng.is_some());
         let s = k.s;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k.panel, 1.0);
@@ -357,7 +374,13 @@ impl Tampilan {
                 self.tombol(k.saklar[n], if nyala { "Nyala" } else { "Mati" }, 15.0 * s, nyala);
             }
         }
-        if main {
+        if let Some(b) = bareng {
+            let (teks, tombol) = match b.nyala {
+                true => (format!("Bareng, {} orang", b.tamu.len() + 1), b.kode.as_str()),
+                false => ("Main bareng".to_string(), "Buka"),
+            };
+            nama("bareng", &teks, k.bareng.center().y);
+            self.tombol(k.bareng, tombol, 15.0 * s, b.nyala);
             self.tombol(k.judul, "Simpan dan ke layar judul", 15.0 * s, false);
         }
     }
@@ -614,19 +637,13 @@ impl Tampilan {
         }
     }
 
-    pub fn tombol_bareng(&self, b: &Bareng, pilih_sapa: bool, atlas: &Atlas, sentuh: bool) {
+    /// Tombol pengaturan, lalu tombol menyapa kalau sedang main bareng.
+    pub fn tombol_kanan(&self, nyala: bool, pilih_sapa: bool, atlas: &Atlas, sentuh: bool) {
         let k = tombol_setelan();
         self.tombol_ikon(k, "roda", atlas);
         self.tuts("P", k, sentuh);
-        let k = tombol_bareng();
-        self.tombol_ikon(k, "bareng", atlas);
-        self.tuts("M", k, sentuh);
-        if !b.nyala {
+        if !nyala {
             return;
-        }
-        if !pilih_sapa {
-            let teks = format!("{} / {} orang", b.kode, b.tamu.len() + 1);
-            self.papan_teks(&teks, k.x - 74.0 * skala(), TEPI + 12.0 + 97.0 * skala(), 13.0 * skala(), 1.0);
         }
         let k = tombol_sapa();
         self.papan(k, 1.0);
@@ -939,7 +956,56 @@ impl Tampilan {
         }
     }
 
-    pub fn tangkapan(&self, ikan: &Ikan, panjang: f32, rekor: bool, pas: bool, umur: f32) {
+    /// Gambar ikan besar dari lembar ikan. `z` 1 = lebarnya 56 titik.
+    fn gambar_ikan(&self, b: Barang, pusat: Vec2, z: f32, warna: Color) {
+        let n = IKAN.iter().position(|i| i.barang == b).unwrap_or(0);
+        let sel = vec2(self.ikan.width() / 4.0, self.ikan.height() / 2.0);
+        let ukuran = vec2(56.0, 40.0) * z;
+        let param = DrawTextureParams {
+            dest_size: Some(ukuran),
+            source: Some(Rect::new((n % 4) as f32 * sel.x, (n / 4) as f32 * sel.y, sel.x, sel.y)),
+            ..Default::default()
+        };
+        draw_texture_ex(&self.ikan, pusat.x - ukuran.x / 2.0, pusat.y - ukuran.y / 2.0, warna, param);
+    }
+
+    pub fn album(&self, d: &Dunia) {
+        let (l, t) = (screen_width(), screen_height());
+        draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.45));
+        let kolom = if l > t { 3 } else { 2 };
+        let ukuran = vec2(kolom as f32 * SEL_ALBUM.x + 18.0, (6 / kolom) as f32 * SEL_ALBUM.y + 60.0);
+        let s = skala().min((l - 24.0) / ukuran.x).min((t - 24.0) / ukuran.y);
+        let k = Rect::new((l - ukuran.x * s) / 2.0, (t - ukuran.y * s) / 2.0, ukuran.x * s, ukuran.y * s);
+        self.papan(k, 1.0);
+        self.tulis("Album ikan", k.x + 16.0 * s, k.y + 26.0 * s, 20.0 * s, 0.0, ULIN);
+        let dapat = d.album().filter(|(_, rekor)| *rekor > 0.0).count();
+        let teks = if dapat == 6 { "Lengkap".to_string() } else { format!("{dapat} dari 6 jenis") };
+        self.tulis(&teks, k.right() - 16.0 * s, k.y + 26.0 * s, 15.0 * s, 1.0, BATA);
+        for (n, (ikan, rekor)) in d.album().enumerate() {
+            let sudut = vec2(9.0 + (n % kolom) as f32 * SEL_ALBUM.x, 48.0 + (n / kolom) as f32 * SEL_ALBUM.y);
+            let p = k.point() + sudut * s;
+            let (x, y) = (p.x + SEL_ALBUM.x / 2.0 * s, |y: f32| p.y + y * s);
+            let kotak = Rect::new(p.x + 4.0 * s, y(4.0), (SEL_ALBUM.x - 8.0) * s, (SEL_ALBUM.y - 8.0) * s);
+            draw_rectangle(kotak.x - 1.5, kotak.y - 1.5, kotak.w + 3.0, kotak.h + 3.0, ULIN);
+            draw_rectangle(kotak.x, kotak.y, kotak.w, kotak.h, Color::from_hex(0xE5D2A6));
+            let tertangkap = rekor > 0.0;
+            // Yang belum dapat hanya bayangannya
+            let warna = if tertangkap { WHITE } else { Color::new(0.0, 0.0, 0.0, 0.4) };
+            self.gambar_ikan(ikan.barang, vec2(x, y(41.0)), 1.8 * s, warna);
+            self.tulis(ikan.barang.nama(), x, y(82.0), 16.0 * s, 0.5, ULIN);
+            if tertangkap {
+                let teks = format!("{}, {rekor:.0} cm", tulis_berat(ikan.berat(rekor)));
+                self.tulis(&teks, x, y(102.0), 14.0 * s, 0.5, BATA);
+                self.tulis(ikan.cerita(), x, y(122.0), 12.0 * s, 0.5, ULIN);
+            } else {
+                self.tulis("Belum dapat", x, y(102.0), 14.0 * s, 0.5, alfa(ULIN, 0.7));
+                self.tulis(ikan.waktu(), x, y(122.0), 12.0 * s, 0.5, ULIN);
+            }
+        }
+    }
+
+    /// `catatan` ditulis di belakang panjangnya, boleh kosong.
+    pub fn tangkapan(&self, ikan: &Ikan, panjang: f32, catatan: &str, umur: f32) {
         let (l, t, s) = (screen_width(), screen_height(), skala());
         draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.35 * (umur * 5.0).min(1.0)));
         let besar = lenting(umur / 0.28);
@@ -950,14 +1016,7 @@ impl Tampilan {
         }
         // Gambarnya ikut panjang ikan. Dipangkatkan supaya seluang tetap kelihatan di sebelah patin
         let z = 4.0 * (panjang / 90.0).powf(0.36) * s * lenting((umur - 0.2) / 0.3);
-        let n = IKAN.iter().position(|i| i.barang == ikan.barang).unwrap_or(0);
-        let sel = vec2(self.ikan.width() / 4.0, self.ikan.height() / 2.0);
-        let param = DrawTextureParams {
-            dest_size: Some(vec2(56.0, 40.0) * z),
-            source: Some(Rect::new((n % 4) as f32 * sel.x, (n / 4) as f32 * sel.y, sel.x, sel.y)),
-            ..Default::default()
-        };
-        draw_texture_ex(&self.ikan, l / 2.0 - 28.0 * z, k.y + 62.0 * s - 20.0 * z, WHITE, param);
+        self.gambar_ikan(ikan.barang, vec2(l / 2.0, k.y + 62.0 * s), z, WHITE);
         self.tulis(&ikan.sebutan(panjang), l / 2.0, k.y + 124.0 * s, 22.0 * s, 0.5, ULIN);
         if ikan.barang == Barang::Sandal {
             return self.tulis("Punya siapa, nah?", l / 2.0, k.y + 156.0 * s, 15.0 * s, 0.5, ULIN);
@@ -966,22 +1025,20 @@ impl Tampilan {
         self.tulis(&tulis_berat(gram), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);
         let harga = format!("Harga di warung {}", rupiah(ikan.harga(gram.round() as u32)));
         self.tulis(&harga, l / 2.0, k.y + 184.0 * s, 15.0 * s, 0.5, ULIN);
-        let catatan = if rekor { ", paling berat sejauh ini" } else if pas { ", semua ketukan pas" } else { "" };
-        self.tulis(&format!("Panjang {panjang:.0} cm{catatan}"), l / 2.0, k.y + 208.0 * s, 13.0 * s, 0.5, ULIN);
+        let koma = if catatan.is_empty() { "" } else { ", " };
+        self.tulis(&format!("Panjang {panjang:.0} cm{koma}{catatan}"), l / 2.0, k.y + 208.0 * s, 13.0 * s, 0.5, ULIN);
     }
 
-    pub fn bakul(&self, d: &Dunia, atlas: &Atlas) {
-        let (l, t, s) = (screen_width(), screen_height(), skala());
-        draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.45));
-        let isi: Vec<Barang> = SEMUA.into_iter().filter(|&b| d.punya(b) > 0).collect();
-        let sel = vec2(104.0, 82.0) * s;
-        let kolom = (((l - 40.0) / sel.x) as usize).clamp(1, if t < 500.0 { 7 } else { 4 }).min(isi.len().max(3));
-        let baris = isi.len().div_ceil(kolom).max(1);
-        let ukuran = vec2(kolom as f32 * sel.x + 16.0, baris as f32 * sel.y + 54.0 * s);
-        let k = Rect::new((l - ukuran.x) / 2.0, ((t - ukuran.y) / 2.0).max(10.0), ukuran.x, ukuran.y);
+    pub fn bakul(&self, d: &Dunia, atlas: &Atlas, sentuh: bool) {
+        let s = skala();
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
+        let (k, kolom, album) = tata_bakul(d);
+        let sel = SEL_BAKUL * s;
         self.papan(k, 1.0);
+        self.tombol(album, "Album ikan", 15.0 * s, true);
+        self.tuts("I", album, sentuh);
         self.tulis("Isi bakul", k.x + 18.0, k.y + 24.0 * s, 20.0 * s, 0.0, ULIN);
-        for (i, b) in isi.into_iter().enumerate() {
+        for (i, b) in isi_bakul(d).into_iter().enumerate() {
             let p = vec2(k.x + 8.0 + (i % kolom) as f32 * sel.x, k.y + 44.0 * s + (i / kolom) as f32 * sel.y);
             let tengah = p + vec2(sel.x / 2.0, sel.y * 0.36);
             atlas.gambar(b.gambar(), tengah, 1.15 * s, WHITE);
