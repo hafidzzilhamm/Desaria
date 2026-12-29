@@ -15,6 +15,9 @@ const TENGAH_MALAM: f32 = 24.0 * 60.0;
 const DETIK_SEHARI: f32 = 5.0 * 60.0; // lama satu hari di dunia nyata
 const PELUANG_HUJAN: f32 = 0.35;
 const ENERGI_KETIDURAN: f32 = 60.0;
+// Sengaja kecil: kerja sehari penuh tidak sampai menghabiskan energi
+pub const ENERGI_MANCING: f32 = 0.5;
+const ENERGI_KEBUN: f32 = 0.1;
 pub const HASIL_PANEN: u32 = 3;
 pub const JUMLAH_PETAK: usize = 18;
 
@@ -69,16 +72,6 @@ pub enum Kerja {
     Tanam,
     Siram,
     Panen,
-}
-
-impl Kerja {
-    fn energi(self) -> f32 {
-        match self {
-            Kerja::Tanam => 3.0,
-            Kerja::Siram => 2.0,
-            Kerja::Panen => 2.0,
-        }
-    }
 }
 
 pub enum Isi {
@@ -380,7 +373,7 @@ impl Dunia {
 
     /// Mengerjakan petak. Err kalau energi kurang, Ok berisi hasil panen kalau ada.
     pub fn kerjakan(&mut self, n: usize, kerja: Kerja) -> Result<Option<(Barang, u32)>, ()> {
-        if !self.pakai_energi(kerja.energi()) {
+        if !self.pakai_energi(ENERGI_KEBUN) {
             return Err(());
         }
         match kerja {
@@ -655,9 +648,18 @@ mod tes {
     #[test]
     fn energi_habis_tidak_mengubah_apa_pun() {
         let mut d = Dunia::baru();
-        d.energi = 1.0;
+        d.energi = 0.0;
         assert_eq!(d.kerjakan(0, Kerja::Tanam), Err(()));
         assert!(d.petak[0].isi.is_none() && d.punya(BibitCabai) == 6);
+    }
+
+    /// Paling banyak sekitar 45 lemparan dan 6 kali panen seluruh kebun dalam sehari.
+    #[test]
+    fn energi_cukup_untuk_sehari_penuh() {
+        let mut d = Dunia::baru();
+        d.tidur(true);
+        assert!((0..45).all(|_| d.pakai_energi(ENERGI_MANCING)));
+        assert!((0..6 * 3 * JUMLAH_PETAK).all(|_| d.pakai_energi(ENERGI_KEBUN)));
     }
 
     #[test]

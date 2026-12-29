@@ -3,7 +3,7 @@
 use crate::bareng::{Bareng, SAPAAN};
 use crate::barang::{pilih_ikan, tulis_berat, Ikan};
 use crate::cerita::{self, Baris, Hadiah, Hal, Siapa, Tempat, Tugas, LANGKAH, PERMINTAAN};
-use crate::dunia::{Dunia, Kabar, Kerja, Minta, DAGANGAN, HASIL_PANEN, TANAMAN};
+use crate::dunia::{Dunia, Kabar, Kerja, Minta, DAGANGAN, ENERGI_MANCING, HASIL_PANEN, TANAMAN};
 use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
 use crate::hujan;
@@ -27,7 +27,6 @@ const DEPAN_MEJA: Vec2 = vec2(18.2, 18.0);
 const DEKAT_JUKUNG: Vec2 = vec2(14.65, 23.2); // di titian, di sebelah jukung Abah
 const JEDA_SIMPAN: f32 = 5.0;
 const HURUF_PER_DETIK: f32 = 45.0;
-const ENERGI_MANCING: f32 = 7.0;
 const BUIH: Color = Color::new(0.80, 0.90, 0.84, 0.9);
 const TANAH: Color = Color::new(0.49, 0.33, 0.22, 1.0);
 
