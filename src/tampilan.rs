@@ -87,26 +87,49 @@ pub struct TataSetelan {
     pub panel: Rect,
     pub tutup: Rect,
     pub geser: [Rect; 3],
-    pub saklar: [Rect; 3], // minimap, bahasa, layar penuh
+    pub peta: Rect,
+    pub bahasa: Rect,
+    pub simpanan: Rect,
+    pub penuh: Rect,
+    pub pasang: Rect,
     pub bareng: Rect,
     pub judul: Rect,
 }
 
-/// `penuh`: browsernya bisa layar penuh. `main`: dibuka saat bermain, bukan dari judul.
-pub fn tata_setelan(penuh: bool, main: bool) -> TataSetelan {
-    let baris = if penuh { 6.0 } else { 5.0 };
-    let tinggi = 66.0 + baris * 44.0 + if main { 104.0 } else { 0.0 };
-    let s = skala().min((screen_height() - 24.0) / tinggi).min((screen_width() - 24.0) / 340.0);
-    let k = Rect::new((screen_width() - 340.0 * s) / 2.0, (screen_height() - tinggi * s) / 2.0, 340.0 * s, tinggi * s);
+/// Yang tidak selalu ada di papan pengaturan.
+#[derive(Clone, Copy, Default)]
+pub struct AdaSetelan {
+    pub penuh: Option<bool>, // layar penuh atau tidak, kosong kalau browsernya tidak bisa
+    pub pasang: bool,
+    pub main: bool, // dibuka saat bermain, bukan dari judul
+}
+
+/// Satu kolom di layar berdiri, dua kolom di layar mendatar supaya tombolnya tidak mengecil.
+pub fn tata_setelan(ada: AdaSetelan) -> TataSetelan {
+    let datar = screen_width() > screen_height();
+    let tambahan = [ada.penuh.is_some(), ada.pasang, ada.main];
+    let baris = 6 + tambahan.iter().filter(|&&t| t).count();
+    let per_kolom = if datar { baris.div_ceil(2) } else { baris };
+    let ukuran = vec2(if datar { 680.0 } else { 340.0 }, 66.0 + per_kolom as f32 * 44.0 + if ada.main { 60.0 } else { 0.0 });
+    let s = skala().min((screen_height() - 24.0) / ukuran.y).min((screen_width() - 24.0) / ukuran.x);
+    let k = Rect::new((screen_width() - ukuran.x * s) / 2.0, (screen_height() - ukuran.y * s) / 2.0, ukuran.x * s, ukuran.y * s);
     let di = |x: f32, y: f32, l: f32, t: f32| Rect::new(k.x + x * s, k.y + y * s, l * s, t * s);
+    let sel = |n: usize| vec2((n / per_kolom) as f32 * 340.0, 63.0 + (n % per_kolom) as f32 * 44.0);
+    let tombol = |n: usize| di(sel(n).x + 228.0, sel(n).y, 96.0, 32.0);
+    // Baris yang tidak ada letaknya disamakan dengan baris sesudahnya, dan tidak digambar
+    let lewat = |n: usize| tombol(6 + tambahan[..n].iter().filter(|&&t| t).count());
     TataSetelan {
         s,
         panel: k,
-        tutup: di(290.0, 12.0, 34.0, 34.0),
-        geser: std::array::from_fn(|n| di(132.0, 74.0 + n as f32 * 44.0, 148.0, 12.0)),
-        saklar: std::array::from_fn(|n| di(228.0, 195.0 + n as f32 * 44.0, 96.0, 32.0)),
-        bareng: di(228.0, 63.0 + baris * 44.0, 96.0, 32.0),
-        judul: di(16.0, tinggi - 56.0, 308.0, 38.0),
+        tutup: di(ukuran.x - 50.0, 12.0, 34.0, 34.0),
+        geser: std::array::from_fn(|n| di(sel(n).x + 132.0, sel(n).y + 11.0, 148.0, 12.0)),
+        peta: tombol(3),
+        bahasa: tombol(4),
+        simpanan: tombol(5),
+        penuh: lewat(0),
+        pasang: lewat(1),
+        bareng: lewat(2),
+        judul: di(16.0, ukuran.y - 56.0, ukuran.x - 32.0, 38.0),
     }
 }
 pub fn pilihan_sapa(n: usize) -> Rect {
@@ -357,43 +380,47 @@ impl Tampilan {
         atlas.gambar(ikon, k.center() - vec2(0.0, 2.0), k.w / 50.0, WHITE);
     }
 
-    /// `bareng` kosong kalau dibuka dari layar judul.
-    pub fn setelan(&self, mut isi: Setelan, penuh: Option<bool>, bareng: Option<&Bareng>, atlas: &Atlas) {
-        let k = tata_setelan(penuh.is_some(), bareng.is_some());
+    pub fn setelan(&self, mut isi: Setelan, ada: AdaSetelan, bareng: &Bareng, atlas: &Atlas) {
+        let k = tata_setelan(ada);
         let s = k.s;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k.panel, 1.0);
         self.tulis(alih("Pengaturan"), k.panel.x + 18.0 * s, k.tutup.center().y, 20.0 * s, 0.0, ULIN);
         self.tombol(k.tutup, "X", 17.0 * s, false);
-        let nama = |ikon: &str, teks: &str, y: f32| {
-            atlas.gambar(ikon, vec2(k.panel.x + 34.0 * s, y), 0.72 * s, WHITE);
-            self.tulis(alih(teks), k.panel.x + 58.0 * s, y, 16.0 * s, 0.0, ULIN);
+        // `x` tepi kiri kolomnya
+        let nama = |ikon: &str, teks: &str, x: f32, y: f32| {
+            atlas.gambar(ikon, vec2(x + 34.0 * s, y), 0.72 * s, WHITE);
+            self.tulis(alih(teks), x + 58.0 * s, y, 16.0 * s, 0.0, ULIN);
         };
         for (n, (ikon, teks)) in [("nada", "Musik"), ("suara", "Efek"), ("alam", "Alam")].into_iter().enumerate() {
             let (g, keras) = (k.geser[n], *isi.keras(n));
-            nama(ikon, teks, g.center().y);
+            let kolom = g.x - 132.0 * s;
+            nama(ikon, teks, kolom, g.center().y);
             let bagian = keras as f32 / PENUH as f32;
             self.batang(g, bagian, DAUN);
             self.tombol(Rect::new(g.x + g.w * bagian - 7.0 * s, g.y - 7.0 * s, 14.0 * s, 26.0 * s), "", 1.0, true);
-            self.tulis(&keras.to_string(), k.panel.right() - 18.0 * s, g.center().y, 16.0 * s, 1.0, ULIN);
+            self.tulis(&keras.to_string(), kolom + 322.0 * s, g.center().y, 16.0 * s, 1.0, ULIN);
         }
-        let bahasa = k.saklar[1];
-        nama("bicara", "Bahasa / Language", bahasa.center().y);
-        self.tombol(bahasa, if isi.inggris { "English" } else { "Indonesia" }, 15.0 * s, false);
-        let saklar = [(k.saklar[0], "peta", "Minimap", Some(isi.peta)), (k.saklar[2], "layar", "Layar penuh", penuh)];
-        for (kotak, ikon, teks, nyala) in saklar {
-            if let Some(nyala) = nyala {
-                nama(ikon, teks, kotak.center().y);
-                self.tombol(kotak, alih(if nyala { "Nyala" } else { "Mati" }), 15.0 * s, nyala);
-            }
+        let baris = |kotak: Rect, ikon: &str, teks: &str, tombol: &str, nyala: bool| {
+            nama(ikon, teks, kotak.x - 228.0 * s, kotak.center().y);
+            self.tombol(kotak, alih(tombol), 15.0 * s, nyala);
+        };
+        let saklar = |nyala: bool| if nyala { "Nyala" } else { "Mati" };
+        baris(k.peta, "peta", "Minimap", saklar(isi.peta), isi.peta);
+        baris(k.bahasa, "bicara", "Bahasa / Language", if isi.inggris { "English" } else { "Indonesia" }, false);
+        baris(k.simpanan, "buku", "Kode simpanan", "Buka", false);
+        if let Some(penuh) = ada.penuh {
+            baris(k.penuh, "layar", "Layar penuh", saklar(penuh), penuh);
         }
-        if let Some(b) = bareng {
-            let (teks, tombol) = match b.nyala {
-                true => (rangkai("Bareng, {1} orang", &[&(b.tamu.len() + 1)]), b.kode.as_str()),
-                false => (alih("Main bareng").to_string(), alih("Buka")),
+        if ada.pasang {
+            baris(k.pasang, "rumah", "Pasang gamenya", "Pasang", false);
+        }
+        if ada.main {
+            let (teks, tombol) = match bareng.nyala {
+                true => (rangkai("Bareng, {1} orang", &[&(bareng.tamu.len() + 1)]), bareng.kode.as_str()),
+                false => (alih("Main bareng").to_string(), "Buka"),
             };
-            nama("bareng", &teks, k.bareng.center().y);
-            self.tombol(k.bareng, tombol, 15.0 * s, b.nyala);
+            baris(k.bareng, "bareng", &teks, tombol, bareng.nyala);
             self.tombol(k.judul, alih("Simpan dan ke layar judul"), 15.0 * s, false);
         }
     }

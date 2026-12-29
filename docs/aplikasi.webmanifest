@@ -1,0 +1,19 @@
+{
+  "name": "DESARIA",
+  "short_name": "DESARIA",
+  "description": "Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan.",
+  "lang": "id",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#F4E6C8",
+  "theme_color": "#4A2F24",
+  "categories": ["games"],
+  "icons": [
+    { "src": "ikon.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "ikon-besar.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "ikon-aman.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

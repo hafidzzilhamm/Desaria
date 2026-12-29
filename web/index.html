@@ -12,6 +12,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#4A2F24">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DESARIA">
+<link rel="manifest" href="aplikasi.webmanifest">
 <link rel="icon" href="ikon.png">
 <link rel="apple-touch-icon" href="ikon.png">
 <style>
@@ -27,11 +29,13 @@
   #kertas h2 { margin: 0 0 8px; font-size: 21px; }
   #kertas p { margin: 0 0 12px; }
   #kertas input { box-sizing: border-box; width: 100%; padding: 10px; font: 20px Averia, Georgia, serif; color: inherit; background: #FFF9EA; border: 2px solid #4A2F24; border-radius: 0; }
+  #kertas textarea { box-sizing: border-box; display: block; width: 100%; height: 76px; padding: 8px; resize: none; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-all; color: inherit; background: #FFF9EA; border: 2px solid #4A2F24; border-radius: 0; }
+  #kertas ol { margin: 0 0 12px; padding-left: 1.3em; }
   #kode { text-transform: uppercase; letter-spacing: .25em; text-align: center; }
   #kertas button { padding: 10px 14px; margin: 10px 6px 4px 0; font: 16px Averia, Georgia, serif; color: inherit; background: #FFF9EA; border: 2px solid #4A2F24; border-radius: 0; cursor: pointer; }
   #kertas button.utama { background: #E3A32B; }
-  #kertas :is(input, button):focus-visible { outline: 3px solid #3F7470; outline-offset: 2px; }
-  #info-bareng { min-height: 1.45em; overflow-wrap: anywhere; color: #8E3D20; }
+  #kertas :is(input, textarea, button):focus-visible { outline: 3px solid #3F7470; outline-offset: 2px; }
+  #info-bareng, #info-simpanan { min-height: 1.45em; overflow-wrap: anywhere; color: #8E3D20; }
   #kode-kampung { display: block; font-size: 34px; letter-spacing: .2em; }
   form[data-nyala="true"] .mati, form:not([data-nyala="true"]) .nyala { display: none; }
   form.sibuk button:not([data-tutup]) { opacity: .5; pointer-events: none; }
@@ -64,11 +68,34 @@
     <p class="mati" style="font-size:13px">Sambungannya langsung antar perangkat, jadi alamat internetmu bisa terlihat oleh teman sekampung. Mainlah dengan orang yang kamu kenal.</p>
     <button type="button" data-tutup>Tutup</button>
   </form>
+  <form id="form-simpanan" autocomplete="off">
+    <h2>Pindahkan simpanan</h2>
+    <div id="punya-simpanan">
+      <p><label for="kode-simpanan">Simpan kode ini baik-baik. Dengan kode ini permainanmu bisa dilanjutkan di perangkat lain.</label></p>
+      <textarea id="kode-simpanan" readonly></textarea>
+      <button type="button" class="utama" id="salin-kode">Salin kode</button><button type="button" id="kirim-kode">Kirim</button>
+    </div>
+    <p style="margin-top:8px"><label for="kode-masuk">Punya kode dari perangkat lain? Tempel di sini.</label></p>
+    <textarea id="kode-masuk" spellcheck="false" autocapitalize="off" required></textarea>
+    <button class="utama" id="pakai-kode">Pakai kode ini</button><button type="button" data-tutup>Tutup</button>
+    <p id="info-simpanan" role="status" style="margin-top:6px"></p>
+  </form>
+  <form id="form-pasang">
+    <h2>Pasang di layar utama</h2>
+    <ol>
+      <li>Buka halaman ini di Safari.</li>
+      <li>Ketuk tombol Bagikan, lalu pilih Tambah ke Layar Utama.</li>
+      <li>Buka DESARIA dari ikonnya.</li>
+    </ol>
+    <p>Simpanan di Safari tidak ikut pindah. Salin kodenya dulu, lalu tempel di Pengaturan setelah gamenya terpasang.</p>
+    <button type="button" class="utama" id="salin-dulu">Salin kode simpanan</button><button type="button" data-tutup>Tutup</button>
+  </form>
 </div>
 <script src="gl.js"></script>
 <script src="bahasa.js"></script>
 <script src="bareng.js"></script>
 <script src="suara.js"></script>
+<script src="simpanan.js"></script>
 <script src="jembatan.js"></script>
 <script>load('desaria.wasm');</script>
 </body>

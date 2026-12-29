@@ -66,6 +66,8 @@ const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
   fs.writeFileSync(path.join(dl, 'logo-permainan.svg'), logo.permainan());
   fs.writeFileSync(path.join(dl, 'ikon.svg'), logo.ikon());
   await foto(logo.ikon(), 256, 256, 1, path.join(dl, 'ikon.png'));
+  await foto(logo.ikon(), 256, 256, 2, path.join(dl, 'ikon-besar.png'));
+  await foto(logo.ikonAman(), 256, 256, 2, path.join(dl, 'ikon-aman.png'));
   await b.close();
   // Kurangi jumlah warna supaya unduhan ringan di HP (butuh Python + Pillow)
   execFileSync('python3', [path.join(__dirname, 'kecilkan.py'), aset], { stdio: 'inherit' });

@@ -16,7 +16,7 @@ use crate::pemain::Pemain;
 use crate::peta::{iso, sinar, Kamera, Kampung};
 use crate::rupa::{rapikan_nama, Lapisan, Rupa, JUMLAH_BAJU, WARNA_KAIN, WARNA_RAMBUT};
 use crate::setelan::{Setelan, PENUH};
-use crate::tampilan::{self, Tampilan, Tanda};
+use crate::tampilan::{self, AdaSetelan, Tampilan, Tanda};
 use crate::suara::{tangga, Bunyi};
 use crate::warga::{self, Warga, DARMAN, JAM_WARUNG_TUTUP};
 use crate::web::{self, Ambil};
@@ -128,7 +128,7 @@ pub struct Permainan {
     hasil_lomba: Option<Vec<Peserta>>, // menunggu layar kembali ke Main
     pesan: Option<(String, f32)>,
     setelan: Setelan,
-    layar_penuh: Option<bool>,
+    ada_setelan: AdaSetelan,
     jeda_suasana: f32,
     waktu_main: f32,
     sudah_beraksi: bool,
@@ -162,7 +162,7 @@ impl Permainan {
             hasil_lomba: None,
             pesan: None,
             setelan: Setelan::muat(),
-            layar_penuh: None,
+            ada_setelan: AdaSetelan::default(),
             jeda_suasana: 0.0,
             waktu_main: 0.0,
             sudah_beraksi: false,
@@ -219,15 +219,19 @@ impl Permainan {
     }
 
     fn buka_setelan(&mut self, dari_judul: bool) {
+        if !dari_judul {
+            self.simpan(); // supaya kode simpanannya yang terbaru
+        }
         self.kontrol.lepas_stik();
-        self.layar_penuh = web::layar_penuh();
+        self.ada_setelan = AdaSetelan { penuh: web::layar_penuh(), pasang: web::bisa_pasang(), main: !dari_judul };
         self.layar = Layar::Setelan { dari_judul, geser: None };
     }
 
     fn maju_setelan(&mut self) {
         let Layar::Setelan { dari_judul, geser } = self.layar else { return };
-        self.layar_penuh = web::layar_penuh();
-        let k = tampilan::tata_setelan(self.layar_penuh.is_some(), !dari_judul);
+        self.ada_setelan.penuh = web::layar_penuh();
+        let ada = self.ada_setelan;
+        let k = tampilan::tata_setelan(ada);
         let c = &mut self.kontrol;
         // Jari jarang tepat di batangnya, jadi daerah tekannya dilebihkan
         let luas = |r: Rect| Rect::new(r.x - 14.0, r.y - 14.0, r.w + 28.0, r.h + 28.0);
@@ -245,18 +249,24 @@ impl Permainan {
             self.layar = Layar::Setelan { dari_judul, geser: jari.and(geser) };
             return;
         }
-        if c.ketuk(k.saklar[0]) {
+        if c.ketuk(k.peta) {
             self.setelan.peta = !self.setelan.peta;
             self.setelan.simpan();
             Bunyi::Klik.main();
-        } else if c.ketuk(k.saklar[1]) {
+        } else if c.ketuk(k.bahasa) {
             self.setelan.inggris = !self.setelan.inggris;
             self.setelan.terapkan();
             self.setelan.simpan();
             Bunyi::Klik.main();
-        } else if self.layar_penuh.is_some() && c.ketuk(k.saklar[2]) {
+        } else if ada.penuh.is_some() && c.ketuk(k.penuh) {
             web::ganti_layar_penuh();
             Bunyi::Klik.main();
+        } else if c.ketuk(k.simpanan) {
+            Bunyi::Klik.main();
+            web::simpanan_buka();
+        } else if ada.pasang && c.ketuk(k.pasang) {
+            Bunyi::Klik.main();
+            web::pasang_game();
         } else if !dari_judul && (c.ketuk(k.bareng) || is_key_pressed(KeyCode::M)) {
             self.layar = Layar::Main;
             web::bareng_buka();
@@ -1205,7 +1215,7 @@ impl Permainan {
         match self.layar {
             Layar::Judul { yakin } => return self.ui.judul(self.tulisan_judul(yakin), &self.atlas),
             Layar::Setelan { dari_judul: true, .. } => {
-                return self.ui.setelan(self.setelan, self.layar_penuh, None, &self.atlas);
+                return self.ui.setelan(self.setelan, self.ada_setelan, &self.bareng, &self.atlas);
             }
             Layar::BuatTokoh { ganti } => {
                 return self.ui.buat_tokoh(&self.rupa, &self.nama, &self.tokoh, &self.lembar_tokoh, ganti);
@@ -1313,7 +1323,7 @@ impl Permainan {
             Layar::Rumah => self.ui.rumah(&self.dunia, &self.atlas),
             Layar::Catatan => self.ui.catatan(&self.dunia, &self.atlas),
             Layar::Peta => self.ui.peta_besar(&self.tanda_peta(), self.dunia.lubuk().map(|l| l.1)),
-            Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.layar_penuh, Some(&self.bareng), &self.atlas),
+            Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.ada_setelan, &self.bareng, &self.atlas),
             Layar::Bicara { .. } => self.gambar_obrolan(true),
             Layar::Tangkapan { ikan, panjang, catatan, umur } => self.ui.tangkapan(&self.dunia, ikan, *panjang, catatan, *umur),
             Layar::Tidur { umur, ketiduran } => {

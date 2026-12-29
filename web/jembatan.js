@@ -23,7 +23,6 @@
     for (const f of kertas.children) f.hidden = f !== isi;
     kertas.hidden = false;
   }
-  window.desaria = { buka, tutup };
 
   const gagal = () => { pesan.textContent = bahasa.alih('Game gagal dimuat. Coba muat ulang halaman ini.'); };
   addEventListener('unhandledrejection', gagal);
@@ -34,7 +33,20 @@
   const aman = (f) => { try { f(); } catch (e) { console.warn('suara:', e); } };
   // Mode privat di beberapa browser menolak localStorage; game tetap jalan tanpa simpanan
   const baca = (kunci) => { try { return localStorage.getItem(kunci) || ''; } catch { return ''; } };
-  const tulis = (kunci, isi) => { try { localStorage.setItem(kunci, isi); } catch {} };
+  const tulis = (kunci, isi) => { try { localStorage.setItem(kunci, isi); return true; } catch { return false; } };
+
+  let simpananKini = '', berhenti = false;
+  window.desaria = {
+    buka,
+    tutup,
+    bacaSimpanan: () => simpananKini || baca(KUNCI),
+    /** Memakai simpanan dari kode. Yang lama disisihkan, lalu halamannya dimuat ulang. */
+    gantiSimpanan(isi) {
+      tulis(KUNCI + '-lama', baca(KUNCI));
+      berhenti = tulis(KUNCI, isi); // supaya tidak tertimpa simpan otomatis sebelum halamannya dimuat ulang
+      if (berhenti) location.reload();
+    },
+  };
 
   bahasa.pasang(baca(KUNCI_SETELAN));
 
@@ -57,6 +69,7 @@
     // Pilihan suara dari versi lama: 1 = tanpa musik, 2 = senyap
     () => baca(KUNCI_SETELAN) || { 1: '{"musik":0}', 2: '{"musik":0,"efek":0,"alam":0}' }[baca('desaria-suara')] || '',
     () => (bisaPenuh ? (layarPenuh() ? '1' : '0') : ''),
+    () => (window.simpanan.bisaPasang() ? '1' : ''),
   ];
   Object.assign(importObject.env, {
     kampung_siap() {
@@ -64,7 +77,11 @@
       kanvas.focus();
       window.bareng.bukaDariTautan();
     },
-    simpan(ptr, len) { tulis(KUNCI, teks(ptr, len)); },
+    simpan(ptr, len) {
+      if (berhenti) return;
+      simpananKini = teks(ptr, len);
+      tulis(KUNCI, simpananKini);
+    },
     simpan_setelan(ptr, len) { const s = teks(ptr, len); tulis(KUNCI_SETELAN, s); bahasa.pasang(s); },
     ganti_layar_penuh: gantiLayarPenuh,
     ambil(jenis, ptr, muatan) {
@@ -81,6 +98,8 @@
     bunyi(ptr, len, nada, keras) { aman(() => window.suara.bunyi(teks(ptr, len), nada, keras)); },
     suasana(air, malam, hujan, musik) { aman(() => window.suara.suasana(air, malam, hujan, musik)); },
     atur_suara(musik, efek, alam) { aman(() => window.suara.atur(musik, efek, alam)); },
+    simpanan_buka() { window.simpanan.buka(); },
+    pasang_game() { window.simpanan.pasang(); },
     bareng_buka() { window.bareng.buka(); },
     bareng_kabar(ptr, len) { window.bareng.kabar(teks(ptr, len)); },
   });

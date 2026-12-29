@@ -30,6 +30,8 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Rumah Abah bisa diperbaiki tiga tahap. Atap baru menyiram kebun tiap malam, teras menaikkan harga ikan 20%, dan ukiran membuat tetangga memberi bibit tiap pagi
 - Minimap, dan peta besar dengan nama tempat, letak warga, dan tujuan cerita
 - Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, bahasa Indonesia atau Inggris, dan layar penuh
+- Bisa dipasang di layar utama HP dan dimainkan tanpa internet, kecuali main bareng
+- Kode simpanan untuk melanjutkan permainan di perangkat lain
 - Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
 - Main bareng sampai 8 orang lewat kode kampung, dibuka dari pengaturan
 - Lomba mancing waktu main bareng: tiga menit, ikan terberat menang. Dimulai dari tombol sapa
@@ -61,6 +63,7 @@ Rust, [Macroquad](https://macroquad.rs), dan WebAssembly, ditambah HTML, CSS, da
 - **Gambar dari kode.** Bangunan, orang, ikan, dan lukisan ditulis sebagai SVG di `seni/`, lalu dirakit menjadi satu lembar gambar. Tokoh disusun dari lapisan rambut, baju, dan badan yang warnanya diatur saat bermain.
 - **Suara dari kode.** `seni/suara.py` menghitung petikan senar, suling, babun, dan gong, lalu menyusun lagunya.
 - **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, arah jukung, sapaan, dan ikan terberat waktu lomba. Kebun, uang, dan hari tetap milik masing-masing.
+- **Main tanpa internet.** `web/pekerja.js` menyimpan semua berkas game di perangkat. Daftarnya diisi `bangun.sh`, jadi tiap rilis baru otomatis diunduh ulang.
 - **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki atau jukung. Tesnya juga gagal kalau ada teks yang belum punya terjemahan.
 
 ## Menjalankan sendiri

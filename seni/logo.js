@@ -29,4 +29,6 @@ function permainan() {
 }
 // Ikon: hanya huruf A beratap
 const ikon = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect width="256" height="256" fill="${warna.kunyit}"/><g transform="translate(50,94) scale(1.18)"><g transform="translate(16,0)"><path d="${HURUF[6][1]}" fill="${warna.ulin}" fill-rule="evenodd"/></g></g><path d="M22,212C80,226 176,226 234,206C214,236 176,242 128,242C76,242 40,236 22,212Z" fill="${warna.bata}"/></svg>`;
-module.exports = { utama, satuWarna, permainan, ikon };
+// Android memotong ikon menjadi bulat, jadi gambarnya dikecilkan ke tengah
+const ikonAman = () => ikon().replace(/(<rect[^>]*>)(.*)<\/svg>/, '$1<g transform="translate(38,34) scale(.7)">$2</g></svg>');
+module.exports = { utama, satuWarna, permainan, ikon, ikonAman };

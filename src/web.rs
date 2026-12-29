@@ -8,6 +8,7 @@ pub enum Ambil {
     Nama = 2,
     Setelan = 3,
     LayarPenuh = 4,
+    Pasang = 5,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -25,6 +26,8 @@ mod asli {
         pub fn atur_suara(musik: f32, efek: f32, alam: f32);
         pub fn simpan_setelan(teks: *const u8, panjang: usize);
         pub fn ganti_layar_penuh();
+        pub fn simpanan_buka();
+        pub fn pasang_game();
     }
 }
 
@@ -44,6 +47,8 @@ mod asli {
     pub unsafe fn atur_suara(_: f32, _: f32, _: f32) {}
     pub unsafe fn simpan_setelan(_: *const u8, _: usize) {}
     pub unsafe fn ganti_layar_penuh() {}
+    pub unsafe fn simpanan_buka() {}
+    pub unsafe fn pasang_game() {}
 }
 
 pub fn kampung_siap() {
@@ -81,6 +86,17 @@ pub fn layar_penuh() -> Option<bool> {
 }
 pub fn ganti_layar_penuh() {
     unsafe { asli::ganti_layar_penuh() }
+}
+/// Kertas berisi kode simpanan, untuk pindah ke perangkat lain.
+pub fn simpanan_buka() {
+    unsafe { asli::simpanan_buka() }
+}
+/// Bisa dipasang di layar utama dan belum terpasang.
+pub fn bisa_pasang() -> bool {
+    ambil(Ambil::Pasang).is_some()
+}
+pub fn pasang_game() {
+    unsafe { asli::pasang_game() }
 }
 
 pub fn ambil(jenis: Ambil) -> Option<String> {
