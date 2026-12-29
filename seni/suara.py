@@ -343,4 +343,5 @@ def main():
         tulis_mp3(nama, y / np.abs(y).max() * 0.8, '80k')
 
 
-main()
+if __name__ == '__main__':
+    main()

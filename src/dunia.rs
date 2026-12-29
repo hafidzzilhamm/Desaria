@@ -21,7 +21,7 @@ pub const JUMLAH_PETAK: usize = 18;
 pub struct Tanaman {
     pub bibit: Barang,
     pub hasil: Barang,
-    detik: f32, // lama tumbuh sesudah disiram
+    pub detik: f32, // lama tumbuh sesudah disiram
     gambar: [&'static str; 3],
 }
 

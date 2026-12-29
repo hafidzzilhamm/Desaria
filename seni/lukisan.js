@@ -2,6 +2,7 @@
 // supaya tampilannya mengikuti pilihan pemain.
 const { warna, campur, acak, n } = require('./dasar');
 const { separuh } = require('./orang');
+const BATAS = '<!--lapis-->'; // pemisah lapisan, dipakai trailer supaya tiap lapis bisa bergerak sendiri
 const LEBAR = 1200, TINGGI = 900, U = warna.ulin;
 const p = (d, isi, tebal = 4, garis = U) => `<path d="${d}" fill="${isi}" stroke="${tebal ? garis : 'none'}" stroke-width="${tebal}" stroke-linejoin="round" stroke-linecap="round"/>`;
 const g = (d, w = U, tebal = 4, op = 1) => `<path d="${d}" fill="none" stroke="${w}" stroke-width="${tebal}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
@@ -80,10 +81,10 @@ const bungkus = (s) => `<svg xmlns="http://www.w3.org/2000/svg" width="${LEBAR}"
 
 function pulang() {
   const r = acak(12), y = 430;
-  let s = langit(['#35565A', '#4F7270', '#7E9484', '#C2A878', '#E9BC72'], r) + matahari(820, 392, 44, '#FBE3A4', '#F3C56C') + awan(300, 190, 1.5, '#6D8780') + awan(930, 150, 1.1, '#5F7C79') + awan(610, 262, 1.2, '#B7A67E');
-  s += hutan(y, 60, '#8E9A72', r) + hutan(y + 6, 44, '#5F7D66', r);
-  s += air(y, ['#D9B374', '#A5A67E', '#6E9384', '#4B7A74', '#3A6462'], ['#F6DC9C', '#8FB0A0', '#345A5A'], r) + pantulan(820, y + 14, 74, 190, '#FBE3A4', 0.5);
-  s += rumah(170, y + 26, 0.86, '#6E7F68', '#5C4640', true) + rumah(345, y + 22, 0.98, '#8B6A4A', '#6B4A3E', true, true) + rumah(1050, y + 28, 0.95, '#7A6A55', '#5C4640', true) + nyiur(80, y + 22, 230, '#3E5A48', r) + nyiur(480, y + 14, 180, '#4A6A52', r) + nyiur(1150, y + 24, 250, '#3E5A48', r);
+  let s = langit(['#35565A', '#4F7270', '#7E9484', '#C2A878', '#E9BC72'], r) + matahari(820, 392, 44, '#FBE3A4', '#F3C56C') + awan(300, 190, 1.5, '#6D8780') + awan(930, 150, 1.1, '#5F7C79') + awan(610, 262, 1.2, '#B7A67E') + BATAS;
+  s += hutan(y, 60, '#8E9A72', r) + hutan(y + 6, 44, '#5F7D66', r) + BATAS;
+  s += air(y, ['#D9B374', '#A5A67E', '#6E9384', '#4B7A74', '#3A6462'], ['#F6DC9C', '#8FB0A0', '#345A5A'], r) + pantulan(820, y + 14, 74, 190, '#FBE3A4', 0.5) + BATAS;
+  s += rumah(170, y + 26, 0.86, '#6E7F68', '#5C4640', true) + rumah(345, y + 22, 0.98, '#8B6A4A', '#6B4A3E', true, true) + rumah(1050, y + 28, 0.95, '#7A6A55', '#5C4640', true) + nyiur(80, y + 22, 230, '#3E5A48', r) + nyiur(480, y + 14, 180, '#4A6A52', r) + nyiur(1150, y + 24, 250, '#3E5A48', r) + BATAS;
   // Kelotok: perahu bermotor beratap
   const x = 600, b = 520;
   s += p(`M${x + 6},${b - 128}H${x + 262}L${x + 280},${b - 108}H${x - 12}Z`, '#6E9C8E', 5);
@@ -94,21 +95,23 @@ function pulang() {
 }
 function kenangan() {
   const r = acak(31), y = 436;
-  let s = langit(['#C98A52', '#D9A05E', '#E8BA76', '#F1D08F', '#F7E0AC'], r) + matahari(600, 400, 92, '#FFF1C6', '#FBD98E') + awan(250, 170, 1.7, '#DDA766') + awan(960, 220, 1.4, '#E3B574');
-  s += hutan(y, 54, '#C79A5E', r) + hutan(y + 6, 36, '#A67B4C', r) + rumah(1030, y + 24, 0.9, '#A97B4E', '#7E553B', false, true) + nyiur(140, y + 18, 250, '#8A6440', r) + nyiur(210, y + 22, 190, '#936C45', r);
-  s += air(y, ['#F3D595', '#DDB472', '#C1955A', '#A37A4B', '#8A6440'], ['#FFF0C2', '#E8BE7C', '#8A6440'], r) + pantulan(600, y + 10, 120, 80, '#FFF6D8', 0.55);
+  let s = langit(['#C98A52', '#D9A05E', '#E8BA76', '#F1D08F', '#F7E0AC'], r) + matahari(600, 400, 92, '#FFF1C6', '#FBD98E') + awan(250, 170, 1.7, '#DDA766') + awan(960, 220, 1.4, '#E3B574') + BATAS;
+  s += hutan(y, 54, '#C79A5E', r) + hutan(y + 6, 36, '#A67B4C', r) + rumah(1030, y + 24, 0.9, '#A97B4E', '#7E553B', false, true) + nyiur(140, y + 18, 250, '#8A6440', r) + nyiur(210, y + 22, 190, '#936C45', r) + BATAS;
+  s += air(y, ['#F3D595', '#DDB472', '#C1955A', '#A37A4B', '#8A6440'], ['#FFF0C2', '#E8BE7C', '#8A6440'], r) + pantulan(600, y + 10, 120, 80, '#FFF6D8', 0.55) + BATAS;
   for (const [x, yy, k] of [[250, 474, 0.42], [900, 468, 0.36], [420, 462, 0.28]]) s += jukung(x, yy, 190 * k * 1.3, '#8A6440', '#E8BE7C');
+  s += BATAS;
   s += muatan(600, 520, 200, ['#D6A24C', '#C98A52'], r) + jukung(600, 520, 330, '#B9834E', '#FBE3A4');
   return bungkus(s);
 }
 function pasar() {
   const r = acak(58), y = 392, kulitBaju = ['#CF6A42', '#EDB24A', '#5E9A92', '#93AD58', '#F7EEDB'];
-  let s = langit(['#6E8F8C', '#A7A98A', '#E0B777', '#F0BE6C', '#F6D28A'], r) + matahari(330, 330, 62, '#FFF0C0', '#F9CF7C') + awan(820, 130, 1.8, '#C7AE80') + awan(480, 200, 1.2, '#D9B57C') + awan(1060, 230, 1.3, '#E6BE80');
-  s += hutan(y, 58, '#93A070', r) + hutan(y + 6, 40, '#66845A', r) + rumah(1010, y + 24, 1, '#A8713F', '#7B4636', false, true) + rumah(820, y + 18, 0.72, '#7E9A7A', '#8A5138') + rumah(130, y + 20, 0.8, '#D9AE5E', '#6B4A3E') + nyiur(1130, y + 22, 230, '#4F6E4C', r) + nyiur(700, y + 14, 170, '#5A7A54', r);
-  s += air(y, ['#F0C47A', '#C2AC7C', '#86A088', '#568680', '#3F7470'], ['#FBE3A4', '#A9C2AE', '#37605F'], r) + pantulan(330, y + 12, 100, 210, '#FFF0C0', 0.5);
+  let s = langit(['#6E8F8C', '#A7A98A', '#E0B777', '#F0BE6C', '#F6D28A'], r) + matahari(330, 330, 62, '#FFF0C0', '#F9CF7C') + awan(820, 130, 1.8, '#C7AE80') + awan(480, 200, 1.2, '#D9B57C') + awan(1060, 230, 1.3, '#E6BE80') + BATAS;
+  s += hutan(y, 58, '#93A070', r) + hutan(y + 6, 40, '#66845A', r) + rumah(1010, y + 24, 1, '#A8713F', '#7B4636', false, true) + rumah(820, y + 18, 0.72, '#7E9A7A', '#8A5138') + rumah(130, y + 20, 0.8, '#D9AE5E', '#6B4A3E') + nyiur(1130, y + 22, 230, '#4F6E4C', r) + nyiur(700, y + 14, 170, '#5A7A54', r) + BATAS;
+  s += air(y, ['#F0C47A', '#C2AC7C', '#86A088', '#568680', '#3F7470'], ['#FBE3A4', '#A9C2AE', '#37605F'], r) + pantulan(330, y + 12, 100, 210, '#FFF0C0', 0.5) + BATAS;
   const lap = [[1, 8, 16], [0, 4, 9], [1, 6, 16], [2, 6, 17], [1, 8, 15], [0, 6, 11], [1, 5, 16]], buah = [[warna.bata, warna.kunyit], ['#93AD58', warna.bata], ['#F0C84E', '#93AD58'], ['#8C5A78', warna.kunyit]];
   const letak = [[480, 432, 0.62], [690, 436, 0.66], [250, 446, 0.72], [900, 450, 0.78], [1120, 486, 1.05], [70, 500, 1.1], [1040, 610, 1.5], [165, 620, 1.55]];
-  letak.forEach(([x, yy, k], i) => { s += pedagang(x, yy, k, lap[i % lap.length], [kulitBaju[(i * 2) % 5], kulitBaju[(i + 1) % 5]], buah[i % 4], r, i % 2); });
+  letak.forEach(([x, yy, k], i) => { s += pedagang(x, yy, k, lap[i % lap.length], [kulitBaju[(i * 2) % 5], kulitBaju[(i + 1) % 5]], buah[i % 4], r, i % 2); if (i === 5) s += BATAS; });
+  s += BATAS;
   s += muatan(600, 530, 210, ['#F0C84E', '#93AD58'], r) + jukung(600, 530, 350, '#9A6540', warna.kunyit);
   return bungkus(s);
 }
@@ -127,4 +130,4 @@ function buku(kiri, kanan) {
 const lukisan = [pulang, kenangan, pasar,
   () => buku(['Hujan dari subuh.', 'Cabai batal dipanen.', '', 'Anakku belum nelepon.', 'Mungkin sibuk.', 'Tidak apa-apa.'], ['Bibit cabai, 6 bungkus', 'Bayar Acil Imah', 'Tambal atap', '', 'Kalau buku ini sampai', 'ke anakku, kebunnya', 'jangan dibiarkan mati.']),
   () => buku(['Hari ini aku melihat', 'Darman di jalan.', 'Aku belok ke kebun karet.', '', 'Besok aku minta maaf.', '', 'Besok saja.', 'Besok.'], ['Besok.', 'Besok.', 'Besok.', 'Besok.', 'Besok.', 'Besok.', 'Besok.', 'Besok.', 'Besok.'])];
-module.exports = { LEBAR, TINGGI, lukisan };
+module.exports = { LEBAR, TINGGI, BATAS, lukisan };

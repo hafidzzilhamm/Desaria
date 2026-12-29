@@ -1002,6 +1002,8 @@ impl Permainan {
 
     pub fn gambar(&mut self, dt: f32) {
         let aksi = matches!(self.layar, Layar::Main).then(|| self.aksi_tersedia()).flatten();
+        #[cfg(feature = "uji")]
+        let aksi = aksi.filter(|_| uji::POLOS.get() == 0);
         let di_judul = self.di_judul();
 
         clear_background(tampilan::DAUN);
@@ -1049,6 +1051,8 @@ impl Permainan {
             }
             Layar::Bab { umur } => return self.ui.bab(self.dunia.bab(), umur),
             _ if self.lukisan.is_some() => return self.gambar_lukisan(),
+            #[cfg(feature = "uji")]
+            _ if uji::POLOS.get() == 2 => return,
             _ => {}
         }
         let kepala = |p: Vec2| self.kamera.ke_layar(iso(p) - vec2(0.0, 74.0));
@@ -1057,6 +1061,10 @@ impl Permainan {
         }
         if self.bareng.nyala {
             self.ui.nama_orang(kepala(self.tokoh.posisi), &self.nama, self.bareng.sapaku());
+        }
+        #[cfg(feature = "uji")]
+        if uji::POLOS.get() == 1 {
+            return self.gambar_papan(sentuh);
         }
         if let Layar::Main | Layar::Mancing(..) = self.layar {
             for (p, petak) in self.kampung.letak_petak.iter().zip(&self.dunia.petak) {
@@ -1106,11 +1114,25 @@ impl Permainan {
                     }
                 }
             }
-            Layar::Mancing(p, _) => match &p.tahap {
-                Tahap::Lempar(_) | Tahap::Tunggu { .. } => {
+            Layar::Mancing(p, _) => {
+                if let Tahap::Lempar(_) | Tahap::Tunggu { .. } = &p.tahap {
                     let baru = self.dunia.belum_pernah_dapat_ikan();
                     self.ui.petunjuk(if baru { "Nanti ketuk tiap bulatan waktu warnanya hijau" } else { "Tunggu pelampungnya tenggelam" }, 1.0)
-                },
+                }
+            }
+            _ => {}
+        }
+        self.gambar_papan(sentuh);
+        let tertutup = matches!(self.layar, Layar::Album | Layar::Catatan | Layar::Rumah | Layar::Peta | Layar::Setelan { .. });
+        if let Some((teks, umur)) = self.pesan.as_ref().filter(|_| !tertutup) {
+            self.ui.pesan(teks, *umur, matches!(self.layar, Layar::Main));
+        }
+    }
+
+    /// Papan yang sedang dibuka dan bulatan memancing.
+    fn gambar_papan(&self, sentuh: bool) {
+        match &self.layar {
+            Layar::Mancing(p, _) => match &p.tahap {
                 Tahap::Gigit(sisa) => {
                     let kepala = self.kamera.ke_layar(iso(self.tokoh.posisi) - vec2(0.0, 68.0));
                     self.ui.gigit(kepala, *sisa);
@@ -1119,10 +1141,8 @@ impl Permainan {
                     let baru = self.dunia.belum_pernah_dapat_ikan();
                     self.ui.tarikan(t, baru, &self.atlas);
                 }
+                _ => {}
             },
-            _ => {}
-        }
-        match &self.layar {
             Layar::Bakul => self.ui.bakul(&self.dunia, &self.atlas, sentuh),
             Layar::Album => self.ui.album(&self.dunia),
             Layar::Warung { beli, pasar } => self.ui.warung(&self.dunia, *beli, *pasar, &self.atlas),
@@ -1139,10 +1159,6 @@ impl Permainan {
                 self.ui.tidur(gelap.min(if *umur < 0.7 { 0.99 } else { 1.0 }), self.dunia.hari, catatan);
             }
             _ => {}
-        }
-        let tertutup = matches!(self.layar, Layar::Album | Layar::Catatan | Layar::Rumah | Layar::Peta | Layar::Setelan { .. });
-        if let Some((teks, umur)) = self.pesan.as_ref().filter(|_| !tertutup) {
-            self.ui.pesan(teks, *umur, matches!(self.layar, Layar::Main));
         }
     }
 
@@ -1264,7 +1280,7 @@ fn bulatan_cahaya() -> Texture2D {
     t
 }
 
-/// Hanya ada di rakitan tes (`--features uji`): membaca keadaan dan memindahkan tokoh.
+/// Hanya ada di rakitan tes (`--features uji`): membaca keadaan, memindahkan tokoh, dan merekam trailer.
 #[cfg(feature = "uji")]
 pub mod uji {
     use super::*;
@@ -1281,6 +1297,14 @@ pub mod uji {
         static IKAN_KE: Cell<Option<(usize, f32)>> = const { Cell::new(None) };
         static HUJAN: Cell<bool> = const { Cell::new(false) };
         static MENIT: Cell<Option<f32>> = const { Cell::new(None) };
+        static PETAK_KE: Cell<Option<(usize, i32, f32)>> = const { Cell::new(None) };
+        static RUMAH_KE: Cell<Option<usize>> = const { Cell::new(None) };
+        static RUPA_KE: Cell<Option<u32>> = const { Cell::new(None) };
+        static GIGIT: Cell<Option<usize>> = const { Cell::new(None) };
+        /// Untuk merekam: 1 = tanpa tombol dan papan keterangan, 2 = hanya kampungnya.
+        pub static POLOS: Cell<u32> = const { Cell::new(0) };
+        /// Pandangan yang diatur dari luar: letak petak, lalu perbesaran.
+        pub static KAMERA: Cell<Option<(f32, f32, f32)>> = const { Cell::new(None) };
     }
 
     pub(super) fn terapkan(p: &mut Permainan) {
@@ -1293,6 +1317,32 @@ pub mod uji {
             let panjang = ikan.panjang.0 + (ikan.panjang.1 - ikan.panjang.0) * bagian;
             let catatan = p.dunia.catat_ikan(ikan.barang, panjang).unwrap_or("");
             p.layar = Layar::Tangkapan { ikan, panjang, catatan, umur: 0.0 };
+        }
+        if let Some((n, jenis, bagian)) = PETAK_KE.take() {
+            let tanaman = usize::try_from(jenis).ok();
+            p.dunia.petak[n].isi = tanaman.map(|t| (t, TANAMAN[t].detik * bagian));
+            p.dunia.petak[n].basah = bagian > 0.0;
+            p.kampung.atur_kebun(&p.dunia.petak, &p.atlas);
+            let warna = if bagian >= 1.0 { tampilan::KUNYIT } else { TANAH };
+            p.efek.percik(iso(p.kampung.letak_petak[n]) - vec2(0.0, 10.0), 7, warna);
+            if tanaman.is_none() {
+                p.efek.melayang(TANAMAN[n / 6].hasil.gambar(), iso(p.kampung.letak_petak[n]) - vec2(0.0, 24.0));
+            }
+        }
+        if let Some(n) = RUMAH_KE.take() {
+            p.dunia.rumah = n;
+            p.atur_bangunan();
+            for i in 0..12 {
+                p.efek.percik(iso(vec2(7.6 + i as f32 * 0.35, 17.2)) - vec2(0.0, 30.0), 5, BUIH);
+            }
+        }
+        if let Some(angka) = RUPA_KE.take() {
+            p.rupa = Rupa::dari_angka(&[4, 3, 2, 1, 0].map(|n| (angka / 10u32.pow(n) % 10) as u8));
+            p.tokoh.lapisan = p.rupa.lapisan();
+        }
+        if let (Some(n), Layar::Mancing(pancing, _)) = (GIGIT.take(), &mut p.layar) {
+            pancing.ikan = &crate::barang::IKAN[n];
+            pancing.tahap = Tahap::Gigit(crate::mancing::WAKTU_GIGIT);
         }
         if HUJAN.take() {
             p.dunia.hujan = (p.dunia.menit + 1.0, p.dunia.menit + 400.0);
@@ -1393,6 +1443,34 @@ pub mod uji {
     #[no_mangle]
     pub extern "C" fn uji_uang() -> u32 {
         UANG.get()
+    }
+    #[no_mangle]
+    pub extern "C" fn uji_polos(n: u32) {
+        POLOS.set(n);
+    }
+    /// Letak -1 tetap mengikuti tokoh. Perbesaran 0 mengembalikan kamera seperti biasa.
+    #[no_mangle]
+    pub extern "C" fn uji_kamera(x: f32, y: f32, z: f32) {
+        KAMERA.set((z > 0.0).then_some((x, y, z)));
+    }
+    /// Jenis tanaman -1 mengosongkan petak. `bagian` 0 = baru ditanam, 1 = siap panen.
+    #[no_mangle]
+    pub extern "C" fn uji_petak(n: u32, jenis: i32, bagian: f32) {
+        PETAK_KE.set(Some((n as usize, jenis, bagian)));
+    }
+    #[no_mangle]
+    pub extern "C" fn uji_rumah(n: u32) {
+        RUMAH_KE.set(Some(n as usize));
+    }
+    /// Lima angka: cewek, rambut, warna rambut, baju, warna baju.
+    #[no_mangle]
+    pub extern "C" fn uji_rupa(angka: u32) {
+        RUPA_KE.set(Some(angka));
+    }
+    /// Ikan jenis ini langsung menggigit.
+    #[no_mangle]
+    pub extern "C" fn uji_gigit(n: u32) {
+        GIGIT.set(Some(n as usize));
     }
     #[no_mangle]
     pub extern "C" fn uji_menit(m: f32) {

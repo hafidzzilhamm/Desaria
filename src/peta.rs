@@ -27,6 +27,8 @@ impl Kamera {
     pub fn zoom(&self) -> f32 {
         let (l, t) = (screen_width(), screen_height());
         let pas = (l / (SETENGAH_LEBAR * 2.0)).max(t / TINGGI);
+        #[cfg(feature = "uji")]
+        let l = l * crate::permainan::uji::KAMERA.get().map_or(1.0, |k| k.2 * k.2);
         ((l * t).sqrt() / 680.0).max(pas)
     }
     pub fn ikuti(&mut self, petak: Vec2, dt: f32) {
@@ -38,12 +40,14 @@ impl Kamera {
     }
     /// Satuan gambar ke titik layar. Pandangan ditahan di dalam lukisan tanah.
     pub fn ke_layar(&self, p: Vec2) -> Vec2 {
-        let z = self.zoom();
+        let (z, pusat) = (self.zoom(), self.pusat);
+        #[cfg(feature = "uji")]
+        let pusat = crate::permainan::uji::KAMERA.get().filter(|k| k.0 >= 0.0).map_or(pusat, |k| iso(vec2(k.0, k.1)));
         let setengah = vec2(screen_width(), screen_height()) / (2.0 * z);
         let batas_x = (SETENGAH_LEBAR - setengah.x).max(0.0);
         let pusat = vec2(
-            self.pusat.x.clamp(-batas_x, batas_x),
-            self.pusat.y.clamp(setengah.y, (TINGGI - setengah.y).max(setengah.y)),
+            pusat.x.clamp(-batas_x, batas_x),
+            pusat.y.clamp(setengah.y, (TINGGI - setengah.y).max(setengah.y)),
         );
         (p - pusat + setengah) * z
     }

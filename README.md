@@ -71,6 +71,7 @@ Lalu buka `http://localhost:8000`.
 |---|---|
 | `src/` | Kode game. Naskah cerita dan permintaan warga ada di `cerita.rs` |
 | `seni/` | Pembuat gambar dan suara. `peta.js` mengatur letak semua benda, `lukisan.js` berisi lukisan cerita, `logo/` berisi logo SVG |
+| `seni/trailer/` | Pembuat video trailer. `rekam.js` merekam adegan dari game (dirakit dengan `--features uji`), `sunting.js` menyusun gambarnya, `musik.py` menyusun musiknya |
 | `aset/` | Hasil dari `node seni/bangun.js` (butuh Playwright, Python, dan Pillow) |
 | `web/` | Halaman HTML. `web/suara/` hasil dari `python3 seni/suara.py` (butuh numpy dan ffmpeg) |
 | `docs/` | Hasil akhir untuk GitHub Pages |
