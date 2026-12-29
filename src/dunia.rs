@@ -223,20 +223,20 @@ impl Dunia {
         self.rekor[b as usize]
     }
 
-    /// Ikan di album, beserta panjang rekornya. Sandal tidak masuk hitungan.
+    /// Ikan di album, beserta panjang rekornya. Barang hanyut tidak masuk hitungan.
     pub fn album(&self) -> impl Iterator<Item = (&'static Ikan, f32)> + '_ {
-        IKAN.iter().filter(|i| i.barang != Sandal).map(|i| (i, self.rekor(i.barang)))
+        IKAN.iter().filter(|i| !i.barang.hanyut()).map(|i| (i, self.rekor(i.barang)))
     }
 
     /// Memasukkan ikan ke bakul. Menghasilkan catatan kalau tangkapannya istimewa.
     pub fn catat_ikan(&mut self, b: Barang, ukuran: f32) -> Option<&'static str> {
         self.masukkan(b, b.ikan().map_or(0, |i| i.berat(ukuran).round() as u32));
-        if b != Sandal {
+        if !b.hanyut() {
             self.catat(Hal::Ikan);
         }
         let lama = self.rekor[b as usize];
         self.rekor[b as usize] = lama.max(ukuran);
-        if b == Sandal || ukuran <= lama {
+        if b.hanyut() || ukuran <= lama {
             None
         } else if lama > 0.0 {
             Some("paling berat sejauh ini")

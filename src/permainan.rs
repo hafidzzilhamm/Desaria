@@ -983,7 +983,7 @@ impl Permainan {
         self.layar = Layar::Main;
         let pesan = match hasil {
             Hasil::Dapat { mutu } => {
-                Bunyi::Dapat.main();
+                Bunyi::Dapat.nada(if ikan.barang.hanyut() { 0.7 } else { 1.0 }, 1.0);
                 self.efek.percik(air, 16, BUIH);
                 let (kecil, besar) = ikan.panjang;
                 // Makin banyak ketukan yang pas, makin besar kemungkinan ikannya besar

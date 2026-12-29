@@ -17,6 +17,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
 - Memancing enam jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
 - Berat ikan dalam gram dan kilogram, dihitung dari panjangnya dengan rumus panjang-berat tiap jenis ikan. Harganya mengikuti beratnya
+- Sekitar satu dari sepuluh lemparan yang tersangkut bukan ikan: sandal, kain, plastik, botol, atau sampah. Semuanya laku di warung
 - Album ikan berisi rekor berat tiap jenis. Yang belum dapat hanya kelihatan bayangannya
 - Berkebun cabai, terong, dan jagung. Tumbuhnya 30 detik sampai 1 menit, sisa waktunya tertulis di tiap tanaman
 - Hujan turun sewaktu-waktu dan menyiram kebun

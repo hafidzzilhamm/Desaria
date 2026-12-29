@@ -157,7 +157,7 @@ pub fn tata_bakul(d: &Dunia) -> (Rect, usize, Rect) {
     let (l, t, s) = (screen_width(), screen_height(), skala());
     let n = isi_bakul(d).len();
     let sel = SEL_BAKUL * s;
-    let kolom = (((l - 40.0) / sel.x) as usize).clamp(1, if t < 500.0 { 7 } else { 4 }).min(n.max(3));
+    let kolom = (((l - 40.0) / sel.x) as usize).clamp(1, if t < 620.0 { 7 } else { 4 }).min(n.max(3));
     let ukuran = vec2(kolom as f32 * sel.x + 16.0, n.div_ceil(kolom).max(1) as f32 * sel.y + 54.0 * s);
     let k = Rect::new((l - ukuran.x) / 2.0, ((t - ukuran.y) / 2.0).max(10.0), ukuran.x, ukuran.y);
     (k, kolom, Rect::new(k.right() - 136.0 * s, k.y + 9.0 * s, 124.0 * s, 30.0 * s))
@@ -229,7 +229,7 @@ pub fn tata_warung(jumlah: usize) -> TataWarung {
     let (l, t) = (screen_width(), screen_height());
     let datar = l > t;
     // Panel selalu cukup untuk isi terbanyak supaya letaknya tidak berubah-ubah
-    let (kolom, baris) = if datar { (5, 2) } else { (3, 4) };
+    let (kolom, baris) = if datar { (7, 2) } else { (3, 5) };
     let penuh = vec2(kolom as f32 * 106.0 + 26.0, baris as f32 * 98.0 + 122.0);
     let s = 1.2f32.min((l - 24.0) / penuh.x).min((t - 24.0) / penuh.y);
     let panel = Rect::new((l - penuh.x * s) / 2.0, (t - penuh.y * s) / 2.0, penuh.x * s, penuh.y * s);
@@ -959,7 +959,7 @@ impl Tampilan {
     /// Gambar ikan besar dari lembar ikan. `z` 1 = lebarnya 56 titik.
     fn gambar_ikan(&self, b: Barang, pusat: Vec2, z: f32, warna: Color) {
         let n = IKAN.iter().position(|i| i.barang == b).unwrap_or(0);
-        let sel = vec2(self.ikan.width() / 4.0, self.ikan.height() / 2.0);
+        let sel = vec2(self.ikan.width() / 4.0, self.ikan.height() / 3.0);
         let ukuran = vec2(56.0, 40.0) * z;
         let param = DrawTextureParams {
             dest_size: Some(ukuran),
@@ -1018,8 +1018,10 @@ impl Tampilan {
         let z = 4.0 * (panjang / 90.0).powf(0.36) * s * lenting((umur - 0.2) / 0.3);
         self.gambar_ikan(ikan.barang, vec2(l / 2.0, k.y + 62.0 * s), z, WHITE);
         self.tulis(&ikan.sebutan(panjang), l / 2.0, k.y + 124.0 * s, 22.0 * s, 0.5, ULIN);
-        if ikan.barang == Barang::Sandal {
-            return self.tulis("Punya siapa, nah?", l / 2.0, k.y + 156.0 * s, 15.0 * s, 0.5, ULIN);
+        if ikan.barang.hanyut() {
+            self.tulis(ikan.cerita(), l / 2.0, k.y + 156.0 * s, 14.0 * s, 0.5, ULIN);
+            let harga = format!("Laku {} di warung", rupiah(ikan.barang.harga()));
+            return self.tulis(&harga, l / 2.0, k.y + 188.0 * s, 15.0 * s, 0.5, BATA);
         }
         let gram = ikan.berat(panjang);
         self.tulis(&tulis_berat(gram), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);

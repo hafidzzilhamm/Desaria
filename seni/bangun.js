@@ -37,9 +37,9 @@ const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
   await foto(peta.tanah(), peta.LEBAR, peta.TINGGI, 1.5, null, [0, 1, 2, 3].map((i) => [{ x: (i % 2) * W, y: (i >> 1) * H, width: W, height: H }, path.join(aset, `tanah${i}.png`)]));
 
   // Ikan ukuran besar untuk papan tangkapan, urutannya sama dengan IKAN di src/barang.rs
-  const jenis = ['seluang', 'sapat', 'papuyu', 'haruan', 'baung', 'patin', 'sandal'];
+  const jenis = ['seluang', 'sapat', 'papuyu', 'haruan', 'baung', 'patin', 'sandal', 'kain', 'plastik', 'botol', 'sampah'];
   const ikan = jenis.map((nama, i) => `<div style="position:absolute;left:${(i % 4) * 56}px;top:${(i >> 2) * 40}px">${sprite[nama]().svg().isi}</div>`).join('');
-  await foto(ikan, 224, 80, 8, path.join(aset, 'ikan.png'));
+  await foto(ikan, 224, 120, 8, path.join(aset, 'ikan.png'));
 
   // Peta kecil: bagian kampung yang ada isinya, tanpa pohon dalam kampung supaya jalannya kelihatan.
   // Ukurannya sama dengan WILAYAH di src/tampilan.rs

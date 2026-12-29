@@ -82,8 +82,8 @@ module.exports = {
     const { g } = R;
     g.uji_rupa(10011); g.uji_beri(3); await R.maju(2); g.uji_pindah(18.2, 18.0); await R.maju(30);
     await R.ketuk('KeyE'); await R.maju(20); g.uji_polos(1);
-    const s = 1.2, l = 5 * 106 + 26, t = 2 * 98 + 122, w = Math.min(s, 936 / l, 516 / t), x = (960 - l * w) / 2, y = (540 - t * w) / 2;
-    const sel = (i) => [x + (16 + (i % 5) * 106 + 49) * w, y + (62 + Math.floor(i / 5) * 98 + 45) * w];
+    const s = 1.2, l = 7 * 106 + 26, t = 2 * 98 + 122, w = Math.min(s, 936 / l, 516 / t), x = (960 - l * w) / 2, y = (540 - t * w) / 2;
+    const sel = (i) => [x + (16 + (i % 7) * 106 + 49) * w, y + (62 + Math.floor(i / 7) * 98 + 45) * w];
     const tekan = { 24: sel(5), 48: sel(4), 72: sel(3) };
     let kini = null;
     R.tiap((_, n) => { if (kini) { R.angkat(...kini); kini = null; } if (tekan[n]) { kini = tekan[n]; R.klik(...kini); } });
