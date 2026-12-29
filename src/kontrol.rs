@@ -60,6 +60,11 @@ impl Kontrol {
         self.baru.take().map(|b| b.1)
     }
 
+    /// Letak jari atau tetikus yang sedang menekan.
+    pub fn jari(&self) -> Option<Vec2> {
+        self.pegang.first().map(|p| p.1)
+    }
+
     pub fn lepas_stik(&mut self) {
         self.stik = None;
     }

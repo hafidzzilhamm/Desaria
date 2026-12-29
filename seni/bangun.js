@@ -36,6 +36,21 @@ const huruf = fs.readFileSync(path.join(aset, 'huruf.ttf')).toString('base64');
   const W = peta.LEBAR / 2, H = peta.TINGGI / 2;
   await foto(peta.tanah(), peta.LEBAR, peta.TINGGI, 1.5, null, [0, 1, 2, 3].map((i) => [{ x: (i % 2) * W, y: (i >> 1) * H, width: W, height: H }, path.join(aset, `tanah${i}.png`)]));
 
+  // Ikan ukuran besar untuk papan tangkapan, urutannya sama dengan IKAN di src/barang.rs
+  const jenis = ['seluang', 'sapat', 'papuyu', 'haruan', 'baung', 'patin', 'sandal'];
+  const ikan = jenis.map((nama, i) => `<div style="position:absolute;left:${(i % 4) * 56}px;top:${(i >> 2) * 40}px">${sprite[nama]().svg().isi}</div>`).join('');
+  await foto(ikan, 224, 80, 8, path.join(aset, 'ikan.png'));
+
+  // Peta kecil: bagian kampung yang ada isinya, tanpa pohon dalam kampung supaya jalannya kelihatan.
+  // Ukurannya sama dengan WILAYAH di src/tampilan.rs
+  const W2 = { x: -1120, y: 120, w: 2240, h: 1280 };
+  const isiPeta = peta.BENDA.filter(([nama, x, y]) => sprite[nama] && !(/karet|rindang|kelapa|semak|rambutan|pisang|rumbia/.test(nama) && peta.dalam(x, y)))
+    .sort((a, c) => a[1] + a[2] - c[1] - c[2]).map(([nama, x, y]) => {
+      const g = sprite[nama]().svg(), [sx, sy] = [(x - y) * 48 + peta.LEBAR / 2, (x + y) * 24];
+      return `<div style="position:absolute;left:${sx - g.ax}px;top:${sy - g.ay}px">${g.isi}</div>`;
+    }).join('');
+  await foto(peta.tanah() + isiPeta, peta.LEBAR, peta.TINGGI, 0.5, null, [[{ x: W2.x + peta.LEBAR / 2, y: W2.y, width: W2.w, height: W2.h }, path.join(aset, 'peta.png')]]);
+
   // Lukisan cerita
   for (const [i, f] of lukisan.entries()) await foto(f(), LEBAR, TINGGI, 0.8, path.join(aset, `lukisan${i}.png`));
 

@@ -93,25 +93,57 @@ impl Barang {
 
 pub struct Ikan {
     pub barang: Barang,
-    pub ukuran: (f32, f32), // cm
-    pub kuat: f32,          // 0 mudah ditarik, 1 paling melawan
-    siang: f32,             // peluang relatif
+    pub panjang: (f32, f32), // cm
+    gemuk: (f32, f32),       // a dan b di rumus berat = a x panjang^b
+    pub kuat: f32,           // 0 mudah ditarik, 1 paling melawan
+    siang: f32,              // peluang relatif
     malam: f32,
 }
 
-const fn ikan(barang: Barang, ukuran: (f32, f32), kuat: f32, siang: f32, malam: f32) -> Ikan {
-    Ikan { barang, ukuran, kuat, siang, malam }
+const fn ikan(barang: Barang, panjang: (f32, f32), gemuk: (f32, f32), kuat: f32, siang: f32, malam: f32) -> Ikan {
+    Ikan { barang, panjang, gemuk, kuat, siang, malam }
 }
 
+/// Panjang dan beratnya mengikuti ikan asli. Angka `gemuk` haruan, baung, dan patin dari FishBase,
+/// papuyu dari penelitian di rawa Mahakam, sapat dihitung dari ikan tangkapan di rawa Kabupaten Banjar.
+/// Seluang memakai angka perkiraan untuk ikan sebentuk.
 pub static IKAN: [Ikan; 7] = [
-    ikan(Seluang, (6.0, 13.0), 0.05, 30.0, 14.0),
-    ikan(Sapat, (9.0, 18.0), 0.2, 24.0, 12.0),
-    ikan(Papuyu, (10.0, 20.0), 0.4, 20.0, 14.0),
-    ikan(Haruan, (25.0, 60.0), 0.7, 13.0, 10.0),
-    ikan(Baung, (25.0, 55.0), 0.75, 3.0, 34.0),
-    ikan(Patin, (40.0, 90.0), 1.0, 5.0, 11.0),
-    ikan(Sandal, (24.0, 28.0), 0.0, 5.0, 5.0),
+    ikan(Seluang, (6.0, 14.0), (0.008, 3.02), 0.05, 30.0, 14.0),
+    ikan(Sapat, (9.0, 18.0), (0.0196, 3.0), 0.2, 24.0, 12.0),
+    ikan(Papuyu, (10.0, 20.0), (0.0151, 3.06), 0.4, 20.0, 14.0),
+    ikan(Haruan, (25.0, 60.0), (0.00912, 2.97), 0.7, 13.0, 10.0),
+    ikan(Baung, (25.0, 55.0), (0.01, 2.96), 0.75, 3.0, 34.0),
+    ikan(Patin, (40.0, 90.0), (0.00457, 3.09), 1.0, 5.0, 11.0),
+    ikan(Sandal, (24.0, 28.0), (0.0, 1.0), 0.0, 5.0, 5.0),
 ];
+
+impl Ikan {
+    /// Berat dalam gram.
+    pub fn berat(&self, panjang: f32) -> f32 {
+        self.gemuk.0 * panjang.powf(self.gemuk.1)
+    }
+
+    /// "Patin besar", "Patin", atau "Patin kecil", dibanding ikan sejenisnya.
+    pub fn sebutan(&self, panjang: f32) -> String {
+        let (kecil, besar) = self.panjang;
+        let nama = self.barang.nama();
+        match (panjang - kecil) / (besar - kecil) {
+            _ if self.barang == Sandal => nama.to_string(),
+            n if n < 0.3 => format!("{nama} kecil"),
+            n if n > 0.7 => format!("{nama} besar"),
+            _ => nama.to_string(),
+        }
+    }
+}
+
+/// 85 menjadi "85 gram", 1400 menjadi "1,4 kg".
+pub fn tulis_berat(gram: f32) -> String {
+    let gram = gram.round().max(1.0);
+    if gram < 1000.0 {
+        return format!("{gram} gram");
+    }
+    format!("{:.1} kg", gram / 1000.0).replace('.', ",")
+}
 
 /// Memilih ikan. `acak` antara 0 dan 1.
 pub fn pilih_ikan(malam: bool, acak: f32) -> &'static Ikan {
@@ -124,4 +156,25 @@ pub fn pilih_ikan(malam: bool, acak: f32) -> &'static Ikan {
         }
     }
     &IKAN[0]
+}
+
+#[cfg(test)]
+mod tes {
+    use super::*;
+
+    #[test]
+    fn berat_ikan_masuk_akal() {
+        let rentang = |b: Barang| {
+            let i = IKAN.iter().find(|i| i.barang == b).unwrap();
+            (tulis_berat(i.berat(i.panjang.0)), tulis_berat(i.berat(i.panjang.1)))
+        };
+        let sama = |b, kecil: &str, besar: &str| assert_eq!(rentang(b), (kecil.to_string(), besar.to_string()));
+        sama(Seluang, "2 gram", "23 gram");
+        sama(Sapat, "14 gram", "114 gram");
+        sama(Papuyu, "17 gram", "145 gram");
+        sama(Haruan, "129 gram", "1,7 kg");
+        sama(Baung, "137 gram", "1,4 kg");
+        sama(Patin, "408 gram", "5,0 kg");
+        assert_eq!(tulis_berat(999.7), "1,0 kg");
+    }
 }

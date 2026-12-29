@@ -1,14 +1,16 @@
 //! Papan, tombol, dan tulisan di atas permainan.
 
 use crate::bareng::{Bareng, SAPAAN};
-use crate::barang::{Barang, SEMUA};
+use crate::barang::{tulis_berat, Barang, Ikan, IKAN, SEMUA};
 use crate::cerita::{BAB, LANGKAH, PERMINTAAN};
 use crate::dunia::{Dunia, Isi, Minta, DAGANGAN, PERBAIKAN, TANAMAN};
 use crate::efek::lenting;
 use crate::gambar::{tekstur, Atlas};
 use crate::mancing::{Nilai, Tarikan, WAKTU_GIGIT};
 use crate::pemain::Pemain;
+use crate::peta::iso;
 use crate::rupa::{Rupa, WARNA_KAIN};
+use crate::setelan::{Setelan, PENUH};
 use macroquad::prelude::*;
 
 pub const ULIN: Color = Color::new(0.290, 0.184, 0.141, 1.0);
@@ -39,7 +41,8 @@ pub fn tombol_bibit() -> Rect {
     Rect::new(a.x - a.h * 1.25 - 12.0, a.y, a.h * 1.25, a.h)
 }
 pub fn tombol_bakul() -> Rect {
-    let s = 54.0 * skala();
+    // Di layar pendek dikecilkan supaya empat tombol berjajar tidak menyentuh tombol aksi
+    let s = (54.0 * skala()).min((tombol_aksi().y - TEPI - 58.0) / 4.0);
     Rect::new(screen_width() - s - TEPI, TEPI, s, s)
 }
 
@@ -49,13 +52,64 @@ fn di_bawah(k: Rect) -> Rect {
 pub fn tombol_bareng() -> Rect {
     di_bawah(tombol_bakul())
 }
-pub fn tombol_sapa() -> Rect {
+pub fn tombol_setelan() -> Rect {
     di_bawah(tombol_bareng())
+}
+pub fn tombol_sapa() -> Rect {
+    di_bawah(tombol_setelan())
+}
+
+/// Bagian kampung yang ada di gambar peta, dalam satuan gambar. Sama dengan yang di seni/bangun.js.
+const WILAYAH: Rect = Rect::new(-1120.0, 120.0, 2240.0, 1280.0);
+
+/// Minimap di antara papan hari dan bakul.
+pub fn minimap() -> Rect {
+    let s = skala();
+    let kanan = tombol_bakul().x - 12.0;
+    let l = (140.0 * s).min(kanan - TEPI - 176.0 * s - 12.0);
+    Rect::new(kanan - l, TEPI, l, l * WILAYAH.h / WILAYAH.w)
+}
+
+/// Papan peta besar dan letak gambarnya.
+fn tata_peta() -> (Rect, Rect, f32) {
+    let (l, t, s) = (screen_width(), screen_height(), skala());
+    let lebar = (l - 28.0).min((t - 28.0 - 82.0 * s) * WILAYAH.w / WILAYAH.h).min(1000.0);
+    let tinggi = lebar * WILAYAH.h / WILAYAH.w;
+    let k = Rect::new((l - lebar) / 2.0, (t - tinggi - 82.0 * s) / 2.0, lebar, tinggi + 82.0 * s);
+    (k, Rect::new(k.x, k.y + 44.0 * s, lebar, tinggi), s)
+}
+
+/// Letak semua bagian papan pengaturan.
+pub struct TataSetelan {
+    s: f32,
+    pub panel: Rect,
+    pub tutup: Rect,
+    pub geser: [Rect; 3],
+    pub saklar: [Rect; 2],
+    pub judul: Rect,
+}
+
+/// `penuh`: browsernya bisa layar penuh. `main`: dibuka saat bermain, bukan dari judul.
+pub fn tata_setelan(penuh: bool, main: bool) -> TataSetelan {
+    let baris = if penuh { 5.0 } else { 4.0 };
+    let tinggi = 66.0 + baris * 44.0 + if main { 60.0 } else { 0.0 };
+    let s = skala().min((screen_height() - 24.0) / tinggi).min((screen_width() - 24.0) / 340.0);
+    let k = Rect::new((screen_width() - 340.0 * s) / 2.0, (screen_height() - tinggi * s) / 2.0, 340.0 * s, tinggi * s);
+    let di = |x: f32, y: f32, l: f32, t: f32| Rect::new(k.x + x * s, k.y + y * s, l * s, t * s);
+    TataSetelan {
+        s,
+        panel: k,
+        tutup: di(290.0, 12.0, 34.0, 34.0),
+        geser: std::array::from_fn(|n| di(132.0, 74.0 + n as f32 * 44.0, 148.0, 12.0)),
+        saklar: std::array::from_fn(|n| di(228.0, 195.0 + n as f32 * 44.0, 96.0, 32.0)),
+        judul: di(16.0, tinggi - 56.0, 308.0, 38.0),
+    }
 }
 pub fn pilihan_sapa(n: usize) -> Rect {
     let (s, k) = (skala(), tombol_sapa());
     let (l, t) = (136.0 * s, 36.0 * s);
-    Rect::new(k.x - l - 14.0, k.y + n as f32 * (t + 11.0), l, t)
+    let atas = k.y.min(tombol_aksi().y - 12.0 - SAPAAN.len() as f32 * (t + 11.0));
+    Rect::new(k.x - l - 14.0, atas + n as f32 * (t + 11.0), l, t)
 }
 /// Tombol di layar judul, `n` dari `jumlah`.
 pub fn tombol_judul(n: usize, jumlah: usize) -> Rect {
@@ -81,11 +135,6 @@ pub fn letak_bulatan(letak: Vec2) -> (Vec2, f32) {
     (vec2(l / 2.0, (atas + bawah) / 2.0) + letak * setengah, r)
 }
 
-/// Tombol suara di dalam papan catatan.
-pub fn tombol_suara_catatan() -> Rect {
-    let (k, s) = papan_catatan();
-    Rect::new(k.right() - 54.0 * s, k.y + 12.0 * s, 38.0 * s, 38.0 * s)
-}
 fn papan_catatan() -> (Rect, f32) {
     let s = skala().min((screen_height() - 24.0) / 372.0);
     let l = (430.0 * s).min(screen_width() - 28.0);
@@ -196,9 +245,22 @@ pub fn rupiah(n: u32) -> String {
     hasil
 }
 
+/// Yang ditandai di peta.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tanda {
+    Warga,
+    Teman,
+    Minta,
+    Tujuan,
+    Aku,
+}
+
 pub struct Tampilan {
     huruf: Font,
     logo: Texture2D,
+    peta: Texture2D,
+    minimap: Texture2D,
+    ikan: Texture2D,
 }
 
 impl Tampilan {
@@ -206,6 +268,9 @@ impl Tampilan {
         Self {
             huruf: load_ttf_font_from_bytes(include_bytes!("../aset/huruf.ttf")).expect("huruf rusak"),
             logo: tekstur(include_bytes!("../aset/logo.png")),
+            peta: tekstur(include_bytes!("../aset/peta.png")),
+            minimap: tekstur(include_bytes!("../aset/minimap.png")),
+            ikan: tekstur(include_bytes!("../aset/ikan.png")),
         }
     }
 
@@ -261,14 +326,120 @@ impl Tampilan {
         draw_triangle(c + vec2(arah, 0.0), c + vec2(-arah, -a * 1.2), c + vec2(-arah, a * 1.2), ULIN);
     }
 
-    /// 0 = semua bunyi, 1 = tanpa musik, 2 = senyap.
-    fn tombol_suara(&self, k: Rect, suara: u32, atlas: &Atlas) {
-        self.tombol(k, "", 1.0, false);
-        atlas.gambar(["suara", "suaraSaja", "senyap"][suara as usize], k.center(), k.w / 48.0, WHITE);
+    fn tombol_ikon(&self, k: Rect, ikon: &str, atlas: &Atlas) {
+        self.papan(k, 1.0);
+        atlas.gambar(ikon, k.center() - vec2(0.0, 2.0), k.w / 50.0, WHITE);
     }
 
-    pub fn judul(&self, tombol: &[&str], suara: u32, atlas: &Atlas) {
-        self.tombol_suara(tombol_bakul(), suara, atlas);
+    pub fn setelan(&self, mut isi: Setelan, penuh: Option<bool>, main: bool, atlas: &Atlas) {
+        let k = tata_setelan(penuh.is_some(), main);
+        let s = k.s;
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
+        self.papan(k.panel, 1.0);
+        self.tulis("Pengaturan", k.panel.x + 18.0 * s, k.tutup.center().y, 20.0 * s, 0.0, ULIN);
+        self.tombol(k.tutup, "X", 17.0 * s, false);
+        let nama = |ikon: &str, teks: &str, y: f32| {
+            atlas.gambar(ikon, vec2(k.panel.x + 34.0 * s, y), 0.72 * s, WHITE);
+            self.tulis(teks, k.panel.x + 58.0 * s, y, 16.0 * s, 0.0, ULIN);
+        };
+        for (n, (ikon, teks)) in [("nada", "Musik"), ("suara", "Efek"), ("alam", "Alam")].into_iter().enumerate() {
+            let (g, keras) = (k.geser[n], *isi.keras(n));
+            nama(ikon, teks, g.center().y);
+            let bagian = keras as f32 / PENUH as f32;
+            self.batang(g, bagian, DAUN);
+            self.tombol(Rect::new(g.x + g.w * bagian - 7.0 * s, g.y - 7.0 * s, 14.0 * s, 26.0 * s), "", 1.0, true);
+            self.tulis(&keras.to_string(), k.panel.right() - 18.0 * s, g.center().y, 16.0 * s, 1.0, ULIN);
+        }
+        let saklar = [("peta", "Minimap", Some(isi.peta)), ("layar", "Layar penuh", penuh)];
+        for (n, (ikon, teks, nyala)) in saklar.into_iter().enumerate() {
+            if let Some(nyala) = nyala {
+                nama(ikon, teks, k.saklar[n].center().y);
+                self.tombol(k.saklar[n], if nyala { "Nyala" } else { "Mati" }, 15.0 * s, nyala);
+            }
+        }
+        if main {
+            self.tombol(k.judul, "Simpan dan ke layar judul", 15.0 * s, false);
+        }
+    }
+
+    fn gambar_peta(&self, gambar: &Texture2D, k: Rect) {
+        let param = DrawTextureParams { dest_size: Some(k.size()), ..Default::default() };
+        draw_texture_ex(gambar, k.x, k.y, WHITE, param);
+    }
+
+    fn gambar_tanda(&self, k: Rect, tanda: &[(Tanda, Vec2)], r: f32) {
+        for &(jenis, p) in tanda {
+            let p = (p - WILAYAH.point()) / WILAYAH.size() * k.size() + k.point();
+            let p = p.clamp(k.point() + r, k.point() + k.size() - r);
+            self.tanda(jenis, p, r);
+        }
+    }
+
+    fn tanda(&self, jenis: Tanda, p: Vec2, r: f32) {
+        let bulat = |besar: f32, warna: Color| draw_circle(p.x, p.y, r * besar, warna);
+        match jenis {
+            Tanda::Warga | Tanda::Teman => {
+                bulat(1.0, ULIN);
+                bulat(0.62, if jenis == Tanda::Warga { BERAS } else { HIJAU });
+            }
+            Tanda::Aku => {
+                bulat(1.5, ULIN);
+                bulat(1.15, BERAS);
+                bulat(0.75, BATA);
+            }
+            Tanda::Tujuan | Tanda::Minta => {
+                let c = p - vec2(0.0, r * 2.2);
+                for (besar, w) in [(2.1, ULIN), (1.3, if jenis == Tanda::Tujuan { KUNYIT } else { BERAS })] {
+                    let a = r * besar;
+                    draw_triangle(c + vec2(-a, -a * 0.7), c + vec2(a, -a * 0.7), c + vec2(0.0, a), w);
+                }
+            }
+        }
+    }
+
+    pub fn peta_kecil(&self, tanda: &[(Tanda, Vec2)], sentuh: bool) {
+        let k = minimap();
+        self.papan(Rect::new(k.x, k.y, k.w, k.h + 4.0), 1.0);
+        self.gambar_peta(&self.minimap, k);
+        self.gambar_tanda(k, tanda, 3.8 * skala());
+        self.tuts("N", k, sentuh);
+    }
+
+    pub fn peta_besar(&self, tanda: &[(Tanda, Vec2)]) {
+        const TEMPAT: [(&str, Vec2); 6] = [
+            ("Kebun", vec2(4.1, 15.9)),
+            ("Rumah Abah", vec2(10.6, 17.0)),
+            ("Warung", vec2(16.5, 13.7)),
+            ("Rumah Kai Usup", vec2(24.6, 16.8)),
+            ("Rumah Haji Darman", vec2(21.4, 7.0)),
+            ("Titian", vec2(14.4, 25.6)),
+        ];
+        let (k, g, s) = tata_peta();
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
+        self.papan(k, 1.0);
+        self.tulis("Peta kampung", k.x + 16.0 * s, k.y + 23.0 * s, 19.0 * s, 0.0, ULIN);
+        self.tulis("Ketuk untuk menutup", k.right() - 16.0 * s, k.y + 23.0 * s, 12.0 * s, 1.0, BATA);
+        self.gambar_peta(&self.peta, g);
+        let huruf = (g.w / 44.0).clamp(10.0, 15.0);
+        for (nama, p) in TEMPAT {
+            let p = (iso(p) - WILAYAH.point()) / WILAYAH.size() * g.size() + g.point();
+            let l = self.lebar(nama, huruf) + huruf;
+            draw_rectangle(p.x - l / 2.0, p.y - huruf * 0.75, l, huruf * 1.5, alfa(ULIN, 0.82));
+            self.tulis(nama, p.x, p.y, huruf, 0.5, BERAS);
+        }
+        self.gambar_tanda(g, tanda, (g.w / 125.0).clamp(4.0, 6.0));
+        let y = g.bottom() + 18.0 * s;
+        let mut x = k.x + 18.0 * s;
+        for (jenis, teks) in [(Tanda::Aku, "Kamu"), (Tanda::Warga, "Warga"), (Tanda::Teman, "Teman"), (Tanda::Tujuan, "Cerita"), (Tanda::Minta, "Permintaan")] {
+            let turun = if matches!(jenis, Tanda::Tujuan | Tanda::Minta) { 9.0 * s } else { 0.0 };
+            self.tanda(jenis, vec2(x, y + turun), 4.2 * s);
+            self.tulis(teks, x + 11.0 * s, y, 11.5 * s, 0.0, ULIN);
+            x += self.lebar(teks, 11.5 * s) + 27.0 * s;
+        }
+    }
+
+    pub fn judul(&self, tombol: &[&str], atlas: &Atlas) {
+        self.tombol_ikon(tombol_bakul(), "roda", atlas);
         let (l, t) = (screen_width(), screen_height());
         let lebar = (l * 0.86).min(t * 0.95).min(640.0);
         let tinggi = lebar * self.logo.height() / self.logo.width();
@@ -439,15 +610,19 @@ impl Tampilan {
     }
 
     pub fn tombol_bareng(&self, b: &Bareng, pilih_sapa: bool, atlas: &Atlas, sentuh: bool) {
+        let k = tombol_setelan();
+        self.tombol_ikon(k, "roda", atlas);
+        self.tuts("P", k, sentuh);
         let k = tombol_bareng();
-        self.papan(k, 1.0);
-        atlas.gambar("bareng", k.center() - vec2(0.0, 2.0), k.w / 50.0, WHITE);
+        self.tombol_ikon(k, "bareng", atlas);
         self.tuts("M", k, sentuh);
         if !b.nyala {
             return;
         }
-        let teks = format!("{} / {} orang", b.kode, b.tamu.len() + 1);
-        self.papan_teks(&teks, k.x - 74.0 * skala(), k.center().y, 13.0 * skala(), 1.0);
+        if !pilih_sapa {
+            let teks = format!("{} / {} orang", b.kode, b.tamu.len() + 1);
+            self.papan_teks(&teks, k.x - 74.0 * skala(), TEPI + 12.0 + 97.0 * skala(), 13.0 * skala(), 1.0);
+        }
         let k = tombol_sapa();
         self.papan(k, 1.0);
         atlas.gambar("bicara", k.center(), k.w / 54.0, WHITE);
@@ -498,7 +673,8 @@ impl Tampilan {
         let arah = (p - tengah).normalize_or_zero();
         // Dijauhkan dari papan dan tombol di sudut
         let jangkau = vec2(l / 2.0 - 34.0, t / 2.0 - 34.0) * if l > t { vec2(0.62, 0.9) } else { vec2(0.9, 0.5) };
-        let c = tengah + arah * (jangkau.x / arah.x.abs().max(0.01)).min(jangkau.y / arah.y.abs().max(0.01)) + arah * naik;
+        let mut c = tengah + arah * (jangkau.x / arah.x.abs().max(0.01)).min(jangkau.y / arah.y.abs().max(0.01)) + arah * naik;
+        c.y = c.y.max(TEPI + 114.0 * s);
         for (besar, w) in [(1.0, ULIN), (0.7, warna)] {
             let a = 17.0 * s * besar;
             let sisi = arah.perp() * a * 0.8;
@@ -531,14 +707,13 @@ impl Tampilan {
     }
 
     /// Catatan: cerita sampai mana, sisa utang, dan permintaan warga.
-    pub fn catatan(&self, d: &Dunia, suara: u32, atlas: &Atlas) {
+    pub fn catatan(&self, d: &Dunia, atlas: &Atlas) {
         let (k, s) = papan_catatan();
         let l = k.w;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k, 1.0);
         let x = k.x + 18.0 * s;
         atlas.gambar("buku", vec2(x + 12.0 * s, k.y + 30.0 * s), 0.9 * s, WHITE);
-        self.tombol_suara(tombol_suara_catatan(), suara, atlas);
         let judul = match d.bab() {
             0 => "Prolog: Pulang".to_string(),
             n if n < BAB.len() => format!("Bab {n}: {}", BAB[n]),
@@ -658,11 +833,16 @@ impl Tampilan {
         self.papan_teks(teks, screen_width() / 2.0, screen_height() - 118.0 * skala(), 16.0, a);
     }
 
-    pub fn pesan(&self, teks: &str, umur: f32) {
+    /// `main`: sedang berjalan di kampung, jadi harus menghindari minimap dan papan tujuan.
+    pub fn pesan(&self, teks: &str, umur: f32, main: bool) {
         let a = ((2.6 - umur) / 0.4).clamp(0.0, 1.0);
-        // Di layar berdiri digeser ke bawah papan tujuan
-        let y = if screen_width() > screen_height() { 40.0 } else { 232.0 } * skala() - 14.0 * (1.0 - lenting(umur / 0.25));
-        self.papan_teks(teks, screen_width() / 2.0, y, 16.0, a);
+        let (l, s) = (screen_width(), skala());
+        let (x, y) = match (l > screen_height(), main) {
+            (true, true) => ((TEPI + 222.0 * s + tombol_bakul().x) / 2.0, 124.0 * s),
+            (true, false) => (l / 2.0, 40.0 * s),
+            _ => (l / 2.0, 232.0 * s),
+        };
+        self.papan_teks(teks, x, y - 14.0 * (1.0 - lenting(umur / 0.25)), 16.0, a);
     }
 
     /// Umpan dimakan: ajakan mengetuk, dengan sisa waktunya.
@@ -740,24 +920,32 @@ impl Tampilan {
         }
     }
 
-    pub fn tangkapan(&self, b: Barang, ukuran: f32, rekor: bool, pas: bool, umur: f32, atlas: &Atlas) {
+    pub fn tangkapan(&self, ikan: &Ikan, panjang: f32, rekor: bool, pas: bool, umur: f32) {
         let (l, t, s) = (screen_width(), screen_height(), skala());
         draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.35 * (umur * 5.0).min(1.0)));
         let besar = lenting(umur / 0.28);
-        let k = Rect::new(l / 2.0 - 130.0 * s, t / 2.0 - 100.0 * s * besar, 260.0 * s, 190.0 * s * besar);
+        let k = Rect::new(l / 2.0 - 130.0 * s, t / 2.0 - 112.0 * s * besar, 260.0 * s, 214.0 * s * besar);
         self.papan(k, 1.0);
         if umur < 0.2 {
             return;
         }
-        atlas.gambar(b.gambar(), vec2(l / 2.0, k.y + 62.0 * s), 3.0 * s * lenting((umur - 0.2) / 0.3), WHITE);
-        self.tulis(b.nama(), l / 2.0, k.y + 124.0 * s, 24.0 * s, 0.5, ULIN);
-        let ket = match (b, rekor) {
-            (Barang::Sandal, _) => "Punya siapa, nah?".to_string(),
-            (_, true) => format!("{ukuran:.0} cm, paling panjang sejauh ini"),
-            _ if pas => format!("{ukuran:.0} cm, semua ketukan pas"),
-            _ => format!("{ukuran:.0} cm"),
+        // Gambarnya ikut panjang ikan. Dipangkatkan supaya seluang tetap kelihatan di sebelah patin
+        let z = 4.0 * (panjang / 90.0).powf(0.36) * s * lenting((umur - 0.2) / 0.3);
+        let n = IKAN.iter().position(|i| i.barang == ikan.barang).unwrap_or(0);
+        let sel = vec2(self.ikan.width() / 4.0, self.ikan.height() / 2.0);
+        let param = DrawTextureParams {
+            dest_size: Some(vec2(56.0, 40.0) * z),
+            source: Some(Rect::new((n % 4) as f32 * sel.x, (n / 4) as f32 * sel.y, sel.x, sel.y)),
+            ..Default::default()
         };
-        self.tulis(&ket, l / 2.0, k.y + 154.0 * s, 14.0 * s, 0.5, if rekor { BATA } else { ULIN });
+        draw_texture_ex(&self.ikan, l / 2.0 - 28.0 * z, k.y + 62.0 * s - 20.0 * z, WHITE, param);
+        self.tulis(&ikan.sebutan(panjang), l / 2.0, k.y + 124.0 * s, 22.0 * s, 0.5, ULIN);
+        if ikan.barang == Barang::Sandal {
+            return self.tulis("Punya siapa, nah?", l / 2.0, k.y + 156.0 * s, 15.0 * s, 0.5, ULIN);
+        }
+        self.tulis(&tulis_berat(ikan.berat(panjang)), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);
+        let catatan = if rekor { ", paling berat sejauh ini" } else if pas { ", semua ketukan pas" } else { "" };
+        self.tulis(&format!("Panjang {panjang:.0} cm{catatan}"), l / 2.0, k.y + 186.0 * s, 13.0 * s, 0.5, ULIN);
     }
 
     pub fn bakul(&self, d: &Dunia, atlas: &Atlas) {

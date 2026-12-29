@@ -11,6 +11,7 @@ mod pemain;
 mod permainan;
 mod peta;
 mod rupa;
+mod setelan;
 mod suara;
 mod tampilan;
 mod warga;

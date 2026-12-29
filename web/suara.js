@@ -1,15 +1,15 @@
 // Pemutar bunyi. Browser baru mengizinkan suara setelah layar disentuh, jadi semuanya
 // disiapkan pada sentuhan pertama. Pasangannya ada di src/suara.rs.
 (() => {
-  const KUNCI = 'desaria-suara';
   const BUNYI = ['langkah', 'papan', 'klik', 'huruf', 'lempar', 'colek', 'gigit', 'petik', 'meleset', 'dapat', 'lepas', 'tanam',
     'siram', 'panen', 'koin', 'palu', 'gong', 'tidur', 'sapa'];
   const ALAM = ['burung1', 'burung2', 'burung3', 'jangkrik', 'kodok', 'guntur'];
   const LAGU = [null, 'kampung', 'malam'];
-  let ctx, utama, jalurMusik, air, hujan, pilihan = 0;
-  try { pilihan = Number(localStorage.getItem(KUNCI)) || 0; } catch {}
+  let ctx, air, hujan;
+  const keras = { musik: 1, efek: 1, alam: 1 }; // dari papan pengaturan
+  const saluran = {};
   let suasana = { air: 0, malam: 0, hujan: 0, musik: 0 };
-  let lagu = null; // { nomor, sumber, keras }
+  let lagu = null; // { nomor, sumber, pengeras }
   let jedaLagu = 0, jedaAlam = 0, jedaGuntur = 0;
   const rekaman = {};
 
@@ -28,8 +28,7 @@
     ctx.resume().catch(() => {});
     const pembatas = ctx.createDynamicsCompressor();
     pembatas.connect(ctx.destination);
-    utama = jalur(pilihan === 2 ? 0 : 0.9, pembatas);
-    jalurMusik = jalur(pilihan === 0 ? 1 : 0, utama);
+    for (const n in keras) saluran[n] = jalur(keras[n] * 0.9, pembatas);
     for (const n of [...BUNYI, ...ALAM]) muat(n + '.wav').then((b) => { rekaman[n] = b; }).catch(() => {});
 
     air = berulang('sungai');
@@ -39,7 +38,7 @@
   // Rekaman 16 detik yang ujungnya menyambung ke awal, ditambah 2 detik cadangan.
   // Titik ulangnya diambil di tengah supaya jeda di ujung berkas mp3 tidak ikut terputar.
   function berulang(nama) {
-    const g = jalur(0, utama);
+    const g = jalur(0, saluran.alam);
     muat(nama + '.mp3').then((b) => {
       const s = ctx.createBufferSource();
       s.buffer = b; s.loop = true; s.loopStart = 0.5; s.loopEnd = 16.5;
@@ -48,12 +47,13 @@
     return g;
   }
 
-  function putar(nama, nada = 1, keras = 1, geser = 0) {
-    if (!ctx || ctx.state !== 'running' || pilihan === 2 || !rekaman[nama]) return;
+  function putar(nama, nada = 1, kuat = 1, geser = 0) {
+    const jenis = ALAM.includes(nama) ? 'alam' : 'efek';
+    if (!ctx || ctx.state !== 'running' || !keras[jenis] || !rekaman[nama]) return;
     const s = ctx.createBufferSource();
     s.buffer = rekaman[nama];
     s.playbackRate.value = nada;
-    let tujuan = jalur(keras, utama);
+    let tujuan = jalur(kuat, saluran[jenis]);
     if (geser && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = geser; p.connect(tujuan); tujuan = p; }
     s.connect(tujuan);
     s.start();
@@ -61,9 +61,9 @@
 
   function berhentiLagu(lama) {
     if (!lagu) return;
-    const { sumber, keras } = lagu;
+    const { sumber, pengeras } = lagu;
     lagu = null;
-    keras.gain.setTargetAtTime(0, ctx.currentTime, lama / 3);
+    pengeras.gain.setTargetAtTime(0, ctx.currentTime, lama / 3);
     sumber.onended = null;
     sumber.stop(ctx.currentTime + lama * 1.5);
   }
@@ -71,7 +71,7 @@
   function aturLagu() {
     const nomor = suasana.musik;
     if (lagu && lagu.nomor !== nomor) { berhentiLagu(2.5); jedaLagu = ctx.currentTime + 1.5; }
-    if (lagu || !nomor || pilihan || ctx.currentTime < jedaLagu) return;
+    if (lagu || !nomor || !keras.musik || ctx.currentTime < jedaLagu) return;
     const nama = LAGU[nomor];
     if (!rekaman[nama]) {
       if (rekaman[nama] === undefined) {
@@ -80,12 +80,12 @@
       }
       return;
     }
-    const sumber = ctx.createBufferSource(), keras = jalur(0.0001, jalurMusik);
+    const sumber = ctx.createBufferSource(), pengeras = jalur(0.0001, saluran.musik);
     sumber.buffer = rekaman[nama];
-    keras.gain.setTargetAtTime(0.42, ctx.currentTime, 0.5);
-    sumber.connect(keras);
+    pengeras.gain.setTargetAtTime(0.42, ctx.currentTime, 0.5);
+    sumber.connect(pengeras);
     sumber.start();
-    lagu = { nomor, sumber, keras };
+    lagu = { nomor, sumber, pengeras };
     // Diberi jeda supaya tidak membosankan; yang terdengar cuma sungai dan burung
     sumber.onended = () => { lagu = null; jedaLagu = ctx.currentTime + 14; };
   }
@@ -117,7 +117,6 @@
   });
 
   window.suara = {
-    pilihan: () => pilihan,
     bunyi: putar,
     suasana(dekatAir, malam, lebat, musik) {
       suasana = { air: dekatAir, malam, hujan: lebat, musik };
@@ -128,13 +127,12 @@
       aturLagu();
       aturAlam();
     },
-    atur(n) {
-      pilihan = n;
-      try { localStorage.setItem(KUNCI, n); } catch {}
+    // Masing-masing 0 sampai 1
+    atur(musik, efek, alam) {
+      Object.assign(keras, { musik, efek, alam });
       if (!ctx) return;
-      utama.gain.setTargetAtTime(n === 2 ? 0 : 0.9, ctx.currentTime, 0.05);
-      jalurMusik.gain.setTargetAtTime(n === 0 ? 1 : 0, ctx.currentTime, 0.1);
-      if (n) { berhentiLagu(0.4); jedaLagu = 0; }
+      for (const n in keras) saluran[n].gain.setTargetAtTime(keras[n] * 0.9, ctx.currentTime, 0.05);
+      if (!musik) { berhentiLagu(0.4); jedaLagu = 0; }
     },
   };
 })();

@@ -137,4 +137,5 @@ function tanah() {
   s.push(`<g fill="#2F4F4E" opacity=".34">${bayang.join('')}</g>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LEBAR}" height="${TINGGI}" viewBox="${-LEBAR / 2} 0 ${LEBAR} ${TINGGI}">${s.join('')}</svg>`;
 }
-module.exports = { UKURAN, SEL, LEBAR, TINGGI, BENDA, LAMPU, petak, tanah };
+const dalam = (x, y) => !luar(x, y) && y < tepiJauh(x);
+module.exports = { dalam, UKURAN, SEL, LEBAR, TINGGI, BENDA, LAMPU, petak, tanah };

@@ -6,7 +6,8 @@ pub enum Ambil {
     Simpanan = 0,
     Bareng = 1,
     Nama = 2,
-    Suara = 3,
+    Setelan = 3,
+    LayarPenuh = 4,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -21,7 +22,9 @@ mod asli {
         pub fn bareng_kabar(teks: *const u8, panjang: usize);
         pub fn bunyi(nama: *const u8, panjang: usize, nada: f32, keras: f32);
         pub fn suasana(air: f32, malam: f32, hujan: f32, musik: u32);
-        pub fn atur_suara(pilihan: u32);
+        pub fn atur_suara(musik: f32, efek: f32, alam: f32);
+        pub fn simpan_setelan(teks: *const u8, panjang: usize);
+        pub fn ganti_layar_penuh();
     }
 }
 
@@ -38,7 +41,9 @@ mod asli {
     pub unsafe fn bareng_kabar(_: *const u8, _: usize) {}
     pub unsafe fn bunyi(_: *const u8, _: usize, _: f32, _: f32) {}
     pub unsafe fn suasana(_: f32, _: f32, _: f32, _: u32) {}
-    pub unsafe fn atur_suara(_: u32) {}
+    pub unsafe fn atur_suara(_: f32, _: f32, _: f32) {}
+    pub unsafe fn simpan_setelan(_: *const u8, _: usize) {}
+    pub unsafe fn ganti_layar_penuh() {}
 }
 
 pub fn kampung_siap() {
@@ -63,9 +68,19 @@ pub fn bunyi(nama: &str, nada: f32, keras: f32) {
 pub fn suasana(air: f32, malam: f32, hujan: f32, musik: u32) {
     unsafe { asli::suasana(air, malam, hujan, musik) }
 }
-/// 0 = semua bunyi, 1 = tanpa musik, 2 = senyap.
-pub fn atur_suara(pilihan: u32) {
-    unsafe { asli::atur_suara(pilihan) }
+/// Keras tiap jenis suara, 0 sampai 1.
+pub fn atur_suara(musik: f32, efek: f32, alam: f32) {
+    unsafe { asli::atur_suara(musik, efek, alam) }
+}
+pub fn simpan_setelan(teks: &str) {
+    unsafe { asli::simpan_setelan(teks.as_ptr(), teks.len()) }
+}
+/// Sedang layar penuh atau tidak. None kalau browsernya tidak bisa, seperti Safari di iPhone.
+pub fn layar_penuh() -> Option<bool> {
+    ambil(Ambil::LayarPenuh).map(|t| t == "1")
+}
+pub fn ganti_layar_penuh() {
+    unsafe { asli::ganti_layar_penuh() }
 }
 
 pub fn ambil(jenis: Ambil) -> Option<String> {
