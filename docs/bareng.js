@@ -22,7 +22,7 @@
   }
 
   function tampil(tulisan = '') {
-    info.textContent = tulisan;
+    info.textContent = bahasa.alih(tulisan);
     form.dataset.nyala = nyala;
     el('kode-kampung').textContent = kode;
   }

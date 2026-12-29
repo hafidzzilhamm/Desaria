@@ -27,7 +27,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Pasar terapung yang buka tiap pagi setelah cerita tamat. Pedagangnya didatangi dengan jukung
 - Rumah Abah bisa diperbaiki tiga tahap. Atap baru menyiram kebun tiap malam, teras menaikkan harga ikan 20%, dan ukiran membuat tetangga memberi bibit tiap pagi
 - Minimap, dan peta besar dengan nama tempat, letak warga, dan tujuan cerita
-- Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, dan layar penuh
+- Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, bahasa Indonesia atau Inggris, dan layar penuh
 - Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
 - Main bareng sampai 8 orang lewat kode kampung, dibuka dari pengaturan
 - Lomba mancing waktu main bareng: tiga menit, ikan terberat menang. Dimulai dari tombol sapa
@@ -59,7 +59,7 @@ Rust, [Macroquad](https://macroquad.rs), dan WebAssembly, ditambah HTML, CSS, da
 - **Gambar dari kode.** Bangunan, orang, ikan, dan lukisan ditulis sebagai SVG di `seni/`, lalu dirakit menjadi satu lembar gambar. Tokoh disusun dari lapisan rambut, baju, dan badan yang warnanya diatur saat bermain.
 - **Suara dari kode.** `seni/suara.py` menghitung petikan senar, suling, babun, dan gong, lalu menyusun lagunya.
 - **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, arah jukung, sapaan, dan ikan terberat waktu lomba. Kebun, uang, dan hari tetap milik masing-masing.
-- **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki atau jukung.
+- **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki atau jukung. Tesnya juga gagal kalau ada teks yang belum punya terjemahan.
 
 ## Menjalankan sendiri
 
@@ -73,7 +73,7 @@ Lalu buka `http://localhost:8000`.
 
 | Folder | Isi |
 |---|---|
-| `src/` | Kode game. Naskah cerita dan permintaan warga ada di `cerita.rs` |
+| `src/` | Kode game. Naskah cerita dan permintaan warga ada di `cerita.rs`, terjemahan Inggrisnya di `inggris.rs` |
 | `seni/` | Pembuat gambar dan suara. `peta.js` mengatur letak semua benda, `lukisan.js` berisi lukisan cerita, `logo/` berisi logo SVG |
 | `seni/trailer/` | Pembuat video trailer. `rekam.js` merekam adegan dari game (dirakit dengan `--features uji`), `sunting.js` menyusun gambarnya, `musik.py` menyusun musiknya |
 | `aset/` | Hasil dari `node seni/bangun.js` (butuh Playwright, Python, dan Pillow) |

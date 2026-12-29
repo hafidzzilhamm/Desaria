@@ -22,6 +22,7 @@ pub enum Barang {
     Sampah,
     Tapah,
 }
+use crate::bahasa::{self, alih, rangkai};
 use Barang::*;
 
 pub const SEMUA: [Barang; 18] = [
@@ -31,7 +32,7 @@ pub const SEMUA: [Barang; 18] = [
 
 impl Barang {
     pub fn nama(self) -> &'static str {
-        match self {
+        alih(match self {
             Seluang => "Seluang",
             Sapat => "Sapat",
             Papuyu => "Papuyu",
@@ -50,7 +51,7 @@ impl Barang {
             Botol => "Botol bekas",
             Sampah => "Sampah",
             Tapah => "Tapah",
-        }
+        })
     }
 
     /// Harga jual di warung, dalam rupiah. Untuk ikan ini harga ukuran sedang, lihat `Ikan::harga`.
@@ -172,17 +173,17 @@ impl Ikan {
 
     /// Kapan paling mudah didapat, untuk album.
     pub fn waktu(&self) -> &'static str {
-        match self.siang / self.malam {
+        alih(match self.siang / self.malam {
             _ if self.barang == Tapah => "Hanya di lubuk sungai",
             n if n > 1.6 => "Banyak di siang hari",
             n if n < 0.6 => "Banyak di malam hari",
             _ => "Ada siang dan malam",
-        }
+        })
     }
 
     /// Sebaris cerita di album, atau celetukan waktu barang hanyut terangkat.
     pub fn cerita(&self) -> &'static str {
-        match self.barang {
+        alih(match self.barang {
             Seluang => "Enak digoreng garing",
             Sapat => "Sering dijadikan ikan asin",
             Papuyu => "Bisa merayap di darat",
@@ -196,7 +197,7 @@ impl Ikan {
             Botol => "Kosong. Tidak ada suratnya.",
             Sampah => "Daripada dibiarkan di sungai.",
             _ => "",
-        }
+        })
     }
 
     /// "Patin besar", "Patin", atau "Patin kecil", dibanding ikan sejenisnya.
@@ -205,8 +206,8 @@ impl Ikan {
         let nama = self.barang.nama();
         match (panjang - kecil) / (besar - kecil) {
             _ if self.barang.hanyut() => nama.to_string(),
-            n if n < 0.3 => format!("{nama} kecil"),
-            n if n > 0.7 => format!("{nama} besar"),
+            n if n < 0.3 => rangkai("{1} kecil", &[&nama]),
+            n if n > 0.7 => rangkai("{1} besar", &[&nama]),
             _ => nama.to_string(),
         }
     }
@@ -216,14 +217,15 @@ impl Ikan {
 pub fn tulis_berat(gram: f32) -> String {
     let gram = gram.round().max(1.0);
     if gram < 1000.0 {
-        return format!("{gram} gram");
+        return rangkai("{1} gram", &[&gram]);
     }
-    format!("{:.1} kg", gram / 1000.0).replace('.', ",")
+    let kilo = format!("{:.1} kg", gram / 1000.0);
+    if bahasa::inggris() { kilo } else { kilo.replace('.', ",") }
 }
 
 /// Versi pendek untuk kotak yang sempit: "85 g" atau "1,4 kg".
 pub fn singkat_berat(gram: u32) -> String {
-    tulis_berat(gram as f32).replace("gram", "g")
+    if gram < 1000 { format!("{} g", gram.max(1)) } else { tulis_berat(gram as f32) }
 }
 
 /// Memilih ikan. `acak` antara 0 dan 1. Di lubuk hanya ada ikan besar, seperempatnya tapah.

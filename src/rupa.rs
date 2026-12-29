@@ -1,5 +1,6 @@
 //! Pilihan tampilan tokoh dan cara menyusunnya dari lapisan di `aset/orang.png`.
 
+use crate::bahasa::alih;
 use macroquad::prelude::Color;
 use nanoserde::{DeJson, SerJson};
 
@@ -28,12 +29,14 @@ impl Rupa {
         } else {
             ["Pendek", "Belah tengah", "Ikal", "Cepak"]
         };
-        nama[self.rambut as usize]
+        alih(nama[self.rambut as usize])
     }
 
     pub fn nama_baju(&self) -> &'static str {
-        ["Kaus", "Kaus garis", "Kemeja", if self.cewek { "Baju kurung" } else { "Koko" }, "Sasirangan"]
-            [self.baju as usize]
+        alih(
+            ["Kaus", "Kaus garis", "Kemeja", if self.cewek { "Baju kurung" } else { "Koko" }, "Sasirangan"]
+                [self.baju as usize],
+        )
     }
 
     /// Kerudung memakai warna kain, bukan warna rambut.

@@ -1,5 +1,6 @@
-//! Pengaturan pemain: keras suara dan minimap. Disimpan terpisah dari permainan.
+//! Pengaturan pemain: keras suara, minimap, dan bahasa. Disimpan terpisah dari permainan.
 
+use crate::bahasa;
 use crate::web::{self, Ambil};
 use nanoserde::{DeJson, SerJson};
 
@@ -15,6 +16,8 @@ pub struct Setelan {
     pub alam: u8,
     #[nserde(default = "true")]
     pub peta: bool,
+    #[nserde(default)]
+    pub inggris: bool,
 }
 
 impl Setelan {
@@ -28,7 +31,7 @@ impl Setelan {
     }
 
     fn baca(teks: &str) -> Self {
-        Self::deserialize_json(teks).unwrap_or(Self { musik: PENUH, efek: PENUH, alam: PENUH, peta: true })
+        Self::deserialize_json(teks).unwrap_or(Self { musik: PENUH, efek: PENUH, alam: PENUH, peta: true, inggris: false })
     }
 
     /// Urutannya sama dengan baris di papan pengaturan: musik, efek, alam.
@@ -38,6 +41,7 @@ impl Setelan {
 
     pub fn terapkan(self) {
         let bagian = |n: u8| n as f32 / PENUH as f32;
+        bahasa::atur(self.inggris);
         web::atur_suara(bagian(self.musik), bagian(self.efek), bagian(self.alam));
     }
 
@@ -55,7 +59,7 @@ mod tes {
         let penuh = Setelan::baca("");
         assert_eq!((penuh.musik, penuh.efek, penuh.alam, penuh.peta), (10, 10, 10, true));
         assert_eq!(Setelan::baca(r#"{"musik":0}"#), Setelan { musik: 0, ..penuh });
-        let s = Setelan { alam: 3, peta: false, ..penuh };
+        let s = Setelan { alam: 3, peta: false, inggris: true, ..penuh };
         assert_eq!(Setelan::baca(&s.serialize_json()), s);
     }
 }

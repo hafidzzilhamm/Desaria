@@ -1,10 +1,12 @@
 mod barang;
+mod bahasa;
 mod bareng;
 mod cerita;
 mod dunia;
 mod efek;
 mod gambar;
 mod hujan;
+mod inggris;
 mod jukung;
 mod kontrol;
 mod lomba;

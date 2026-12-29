@@ -25,7 +25,7 @@
   }
   window.desaria = { buka, tutup };
 
-  const gagal = () => { pesan.textContent = 'Game gagal dimuat. Coba muat ulang halaman ini.'; };
+  const gagal = () => { pesan.textContent = bahasa.alih('Game gagal dimuat. Coba muat ulang halaman ini.'); };
   addEventListener('unhandledrejection', gagal);
   addEventListener('error', gagal);
   addEventListener('contextmenu', (e) => { if (e.target === kanvas) e.preventDefault(); });
@@ -35,6 +35,8 @@
   // Mode privat di beberapa browser menolak localStorage; game tetap jalan tanpa simpanan
   const baca = (kunci) => { try { return localStorage.getItem(kunci) || ''; } catch { return ''; } };
   const tulis = (kunci, isi) => { try { localStorage.setItem(kunci, isi); } catch {} };
+
+  bahasa.pasang(baca(KUNCI_SETELAN));
 
   const akar = document.documentElement;
   const mintaPenuh = akar.requestFullscreen || akar.webkitRequestFullscreen;
@@ -63,7 +65,7 @@
       window.bareng.bukaDariTautan();
     },
     simpan(ptr, len) { tulis(KUNCI, teks(ptr, len)); },
-    simpan_setelan(ptr, len) { tulis(KUNCI_SETELAN, teks(ptr, len)); },
+    simpan_setelan(ptr, len) { const s = teks(ptr, len); tulis(KUNCI_SETELAN, s); bahasa.pasang(s); },
     ganti_layar_penuh: gantiLayarPenuh,
     ambil(jenis, ptr, muatan) {
       const isi = new TextEncoder().encode(ambil[jenis]());

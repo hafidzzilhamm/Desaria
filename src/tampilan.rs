@@ -1,5 +1,6 @@
 //! Papan, tombol, dan tulisan di atas permainan.
 
+use crate::bahasa::{self, alih, rangkai};
 use crate::bareng::{Bareng, SAPAAN};
 use crate::barang::{singkat_berat, tulis_berat, Barang, Ikan, IKAN, SEMUA};
 use crate::cerita::{BAB, BAB_PESANAN, LANGKAH, PERMINTAAN};
@@ -86,14 +87,14 @@ pub struct TataSetelan {
     pub panel: Rect,
     pub tutup: Rect,
     pub geser: [Rect; 3],
-    pub saklar: [Rect; 2],
+    pub saklar: [Rect; 3], // minimap, bahasa, layar penuh
     pub bareng: Rect,
     pub judul: Rect,
 }
 
 /// `penuh`: browsernya bisa layar penuh. `main`: dibuka saat bermain, bukan dari judul.
 pub fn tata_setelan(penuh: bool, main: bool) -> TataSetelan {
-    let baris = if penuh { 5.0 } else { 4.0 };
+    let baris = if penuh { 6.0 } else { 5.0 };
     let tinggi = 66.0 + baris * 44.0 + if main { 104.0 } else { 0.0 };
     let s = skala().min((screen_height() - 24.0) / tinggi).min((screen_width() - 24.0) / 340.0);
     let k = Rect::new((screen_width() - 340.0 * s) / 2.0, (screen_height() - tinggi * s) / 2.0, 340.0 * s, tinggi * s);
@@ -227,11 +228,12 @@ pub struct TataWarung {
     pub semua: Rect,
 }
 
-pub fn tata_warung(jumlah: usize) -> TataWarung {
+pub fn tata_warung(beli: bool, jual: usize) -> TataWarung {
     let (l, t) = (screen_width(), screen_height());
     let datar = l > t;
-    // Panel selalu cukup untuk isi terbanyak supaya letaknya tidak berubah-ubah
-    let (kolom, baris) = if datar { (8, 2) } else { (3, 5) };
+    // Panel selalu cukup untuk isi terbanyak supaya letaknya tidak berubah-ubah selama menjual
+    let (kolom, baris) = if datar { (8, 2) } else { (3, if beli { 3 } else { 5 }) };
+    let jumlah = if beli { DAGANGAN.len() } else { jual };
     let penuh = vec2(kolom as f32 * 106.0 + 26.0, baris as f32 * 98.0 + 122.0);
     let s = 1.2f32.min((l - 24.0) / penuh.x).min((t - 24.0) / penuh.y);
     let panel = Rect::new((l - penuh.x * s) / 2.0, (t - penuh.y * s) / 2.0, penuh.x * s, penuh.y * s);
@@ -256,11 +258,17 @@ pub fn rupiah(n: u32) -> String {
     let mut hasil = String::from("Rp");
     for (i, c) in angka.chars().enumerate() {
         if i > 0 && (angka.len() - i).is_multiple_of(3) {
-            hasil.push('.');
+            hasil.push(if bahasa::inggris() { ',' } else { '.' });
         }
         hasil.push(c);
     }
     hasil
+}
+
+/// 21.00, atau 21:00 dalam bahasa Inggris.
+fn jam(menit: u32) -> String {
+    let titik = if bahasa::inggris() { ':' } else { '.' };
+    format!("{:02}{titik}{:02}", menit / 60 % 24, menit % 60)
 }
 
 /// Yang ditandai di peta.
@@ -355,11 +363,11 @@ impl Tampilan {
         let s = k.s;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k.panel, 1.0);
-        self.tulis("Pengaturan", k.panel.x + 18.0 * s, k.tutup.center().y, 20.0 * s, 0.0, ULIN);
+        self.tulis(alih("Pengaturan"), k.panel.x + 18.0 * s, k.tutup.center().y, 20.0 * s, 0.0, ULIN);
         self.tombol(k.tutup, "X", 17.0 * s, false);
         let nama = |ikon: &str, teks: &str, y: f32| {
             atlas.gambar(ikon, vec2(k.panel.x + 34.0 * s, y), 0.72 * s, WHITE);
-            self.tulis(teks, k.panel.x + 58.0 * s, y, 16.0 * s, 0.0, ULIN);
+            self.tulis(alih(teks), k.panel.x + 58.0 * s, y, 16.0 * s, 0.0, ULIN);
         };
         for (n, (ikon, teks)) in [("nada", "Musik"), ("suara", "Efek"), ("alam", "Alam")].into_iter().enumerate() {
             let (g, keras) = (k.geser[n], *isi.keras(n));
@@ -369,21 +377,24 @@ impl Tampilan {
             self.tombol(Rect::new(g.x + g.w * bagian - 7.0 * s, g.y - 7.0 * s, 14.0 * s, 26.0 * s), "", 1.0, true);
             self.tulis(&keras.to_string(), k.panel.right() - 18.0 * s, g.center().y, 16.0 * s, 1.0, ULIN);
         }
-        let saklar = [("peta", "Minimap", Some(isi.peta)), ("layar", "Layar penuh", penuh)];
-        for (n, (ikon, teks, nyala)) in saklar.into_iter().enumerate() {
+        let bahasa = k.saklar[1];
+        nama("bicara", "Bahasa / Language", bahasa.center().y);
+        self.tombol(bahasa, if isi.inggris { "English" } else { "Indonesia" }, 15.0 * s, false);
+        let saklar = [(k.saklar[0], "peta", "Minimap", Some(isi.peta)), (k.saklar[2], "layar", "Layar penuh", penuh)];
+        for (kotak, ikon, teks, nyala) in saklar {
             if let Some(nyala) = nyala {
-                nama(ikon, teks, k.saklar[n].center().y);
-                self.tombol(k.saklar[n], if nyala { "Nyala" } else { "Mati" }, 15.0 * s, nyala);
+                nama(ikon, teks, kotak.center().y);
+                self.tombol(kotak, alih(if nyala { "Nyala" } else { "Mati" }), 15.0 * s, nyala);
             }
         }
         if let Some(b) = bareng {
             let (teks, tombol) = match b.nyala {
-                true => (format!("Bareng, {} orang", b.tamu.len() + 1), b.kode.as_str()),
-                false => ("Main bareng".to_string(), "Buka"),
+                true => (rangkai("Bareng, {1} orang", &[&(b.tamu.len() + 1)]), b.kode.as_str()),
+                false => (alih("Main bareng").to_string(), alih("Buka")),
             };
             nama("bareng", &teks, k.bareng.center().y);
             self.tombol(k.bareng, tombol, 15.0 * s, b.nyala);
-            self.tombol(k.judul, "Simpan dan ke layar judul", 15.0 * s, false);
+            self.tombol(k.judul, alih("Simpan dan ke layar judul"), 15.0 * s, false);
         }
     }
 
@@ -442,11 +453,12 @@ impl Tampilan {
         let (k, g, s) = tata_peta();
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k, 1.0);
-        self.tulis("Peta kampung", k.x + 16.0 * s, k.y + 23.0 * s, 19.0 * s, 0.0, ULIN);
-        self.tulis("Ketuk untuk menutup", k.right() - 16.0 * s, k.y + 23.0 * s, 12.0 * s, 1.0, BATA);
+        self.tulis(alih("Peta kampung"), k.x + 16.0 * s, k.y + 23.0 * s, 19.0 * s, 0.0, ULIN);
+        self.tulis(alih("Ketuk untuk menutup"), k.right() - 16.0 * s, k.y + 23.0 * s, 12.0 * s, 1.0, BATA);
         self.gambar_peta(&self.peta, g);
         let huruf = (g.w / 44.0).clamp(10.0, 15.0);
         for (nama, p) in TEMPAT.into_iter().chain(lubuk.map(|p| ("Lubuk", p))) {
+            let nama = alih(nama);
             let p = (iso(p) - WILAYAH.point()) / WILAYAH.size() * g.size() + g.point();
             let l = self.lebar(nama, huruf) + huruf;
             draw_rectangle(p.x - l / 2.0, p.y - huruf * 0.75, l, huruf * 1.5, alfa(ULIN, 0.82));
@@ -456,6 +468,7 @@ impl Tampilan {
         let y = g.bottom() + 18.0 * s;
         let mut x = k.x + 18.0 * s;
         for (jenis, teks) in [(Tanda::Aku, "Kamu"), (Tanda::Warga, "Warga"), (Tanda::Teman, "Teman"), (Tanda::Tujuan, "Tujuan"), (Tanda::Minta, "Permintaan")] {
+            let teks = alih(teks);
             let turun = if matches!(jenis, Tanda::Tujuan | Tanda::Minta) { 9.0 * s } else { 0.0 };
             self.tanda(jenis, vec2(x, y + turun), 4.2 * s);
             self.tulis(teks, x + 11.0 * s, y, 11.5 * s, 0.0, ULIN);
@@ -475,7 +488,7 @@ impl Tampilan {
         };
         draw_texture_ex(&self.logo, (l - lebar) / 2.0, y, WHITE, param);
         for (n, teks) in tombol.iter().enumerate() {
-            self.tombol(tombol_judul(n, tombol.len()), teks, 20.0 * skala(), n == 0);
+            self.tombol(tombol_judul(n, tombol.len()), alih(teks), 20.0 * skala(), n == 0);
         }
     }
 
@@ -487,11 +500,11 @@ impl Tampilan {
         draw_rectangle(k.putar.x, k.putar.y, k.putar.w, k.putar.h, Color::from_hex(0xDCC79A));
         let kaki = vec2(k.putar.center().x, k.putar.y + k.putar.h * 0.74);
         contoh.gambar(lembar, kaki, 2.1 * s);
-        self.tulis("Ketuk: balik", kaki.x, k.putar.bottom() - 16.0 * s, 12.0 * s, 0.5, ULIN);
+        self.tulis(alih("Ketuk: balik"), kaki.x, k.putar.bottom() - 16.0 * s, 12.0 * s, 0.5, ULIN);
 
-        self.tombol(k.nama, if nama.is_empty() { "Isi nama..." } else { nama }, 17.0 * s, false);
-        self.tombol(k.jenis[0], "Cowok", 16.0 * s, !r.cewek);
-        self.tombol(k.jenis[1], "Cewek", 16.0 * s, r.cewek);
+        self.tombol(k.nama, if nama.is_empty() { alih("Isi nama...") } else { nama }, 17.0 * s, false);
+        self.tombol(k.jenis[0], alih("Cowok"), 16.0 * s, !r.cewek);
+        self.tombol(k.jenis[1], alih("Cewek"), 16.0 * s, r.cewek);
         for (p, teks) in [(k.rambut, r.nama_rambut()), (k.baju, r.nama_baju())] {
             self.panah(p[0], false);
             self.panah(p[1], true);
@@ -511,21 +524,21 @@ impl Tampilan {
         for (i, w) in WARNA_KAIN.into_iter().enumerate() {
             pilih(k.warna_baju[i], w, r.warna_baju as usize == i);
         }
-        self.tombol(k.mulai, if ganti { "Selesai" } else { "Pulang ke kampung" }, 18.0 * s, true);
+        self.tombol(k.mulai, alih(if ganti { "Selesai" } else { "Pulang ke kampung" }), 18.0 * s, true);
     }
 
     pub fn warung(&self, d: &Dunia, beli: bool, pasar: bool, atlas: &Atlas) {
         let jual = bisa_dijual(d);
-        let k = tata_warung(if beli { DAGANGAN.len() } else { jual.len() });
+        let k = tata_warung(beli, jual.len());
         let s = k.s;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k.panel, 1.0);
         if pasar {
             let y = k.tab[0].center().y;
-            self.tulis("Pasar terapung", k.tab[0].x + 4.0 * s, y, 20.0 * s, 0.0, ULIN);
+            self.tulis(alih("Pasar terapung"), k.tab[0].x + 4.0 * s, y, 20.0 * s, 0.0, ULIN);
         } else {
-            self.tombol(k.tab[0], "Jual", 17.0 * s, !beli);
-            self.tombol(k.tab[1], "Beli", 17.0 * s, beli);
+            self.tombol(k.tab[0], alih("Jual"), 17.0 * s, !beli);
+            self.tombol(k.tab[1], alih("Beli"), 17.0 * s, beli);
         }
         self.tombol(k.tutup, "X", 17.0 * s, false);
         let bawah = k.semua.center().y;
@@ -547,21 +560,21 @@ impl Tampilan {
             for (c, b) in k.sel.iter().zip(&DAGANGAN) {
                 let (gambar, nama, jumlah) = match b.isi {
                     Isi::Bibit(b) => (b.gambar(), b.nama(), Some(d.punya(b))),
-                    Isi::Makanan { nama, gambar, .. } => (gambar, nama, None),
+                    Isi::Makanan { nama, gambar, .. } => (gambar, alih(nama), None),
                 };
                 kotak(*c, gambar, nama, b.harga, jumlah, d.uang < b.harga);
             }
             let mut y = bawah - 66.0 * s;
             for b in &DAGANGAN {
                 if let Isi::Makanan { nama, energi, efek, .. } = b.isi {
-                    self.tulis(&format!("{nama}: energi +{energi}, {efek} semenit"), k.panel.x + 18.0 * s, y, 12.0 * s, 0.0, ULIN);
+                    self.tulis(&rangkai("{1}: energi +{2}, {3} semenit", &[&alih(nama), &energi, &alih(efek)]), k.panel.x + 18.0 * s, y, 12.0 * s, 0.0, ULIN);
                     y += 20.0 * s;
                 }
             }
         } else if jual.is_empty() {
             let c = k.panel.center();
-            self.tulis("Bakulmu belum ada isinya.", c.x, c.y - 12.0 * s, 16.0 * s, 0.5, ULIN);
-            self.tulis(if pasar { "Besok pagi datang lagi." } else { "Bawa ikan atau hasil kebun ke sini." }, c.x, c.y + 14.0 * s, 14.0 * s, 0.5, ULIN);
+            self.tulis(alih("Bakulmu belum ada isinya."), c.x, c.y - 12.0 * s, 16.0 * s, 0.5, ULIN);
+            self.tulis(alih(if pasar { "Besok pagi datang lagi." } else { "Bawa ikan atau hasil kebun ke sini." }), c.x, c.y + 14.0 * s, 14.0 * s, 0.5, ULIN);
         } else {
             for (c, &b) in k.sel.iter().zip(&jual) {
                 // Ikan dijual satu-satu mulai dari yang paling berat
@@ -572,7 +585,7 @@ impl Tampilan {
                 kotak(*c, b.gambar(), &nama, d.harga_jual(b, 1, pasar), Some(d.punya(b)), false);
             }
             let total = jual.iter().map(|&b| d.harga_jual(b, u32::MAX, pasar)).sum();
-            self.tombol(k.semua, &format!("Jual semua {}", rupiah(total)), 13.0 * s, true);
+            self.tombol(k.semua, &rangkai("Jual semua {1}", &[&rupiah(total)]), 13.0 * s, true);
         }
     }
 
@@ -641,7 +654,7 @@ impl Tampilan {
         }
         self.tulis(nama, kepala.x, kepala.y, 13.0, 0.5, BERAS);
         if let Some(t) = sapa {
-            self.papan_teks(t, kepala.x, kepala.y - 28.0, 15.0, 1.0);
+            self.papan_teks(alih(t), kepala.x, kepala.y - 28.0, 15.0, 1.0);
         }
     }
 
@@ -659,10 +672,10 @@ impl Tampilan {
         self.tuts("T", k, sentuh);
         if pilih_sapa {
             for (n, t) in SAPAAN.iter().enumerate() {
-                self.tombol(pilihan_sapa(n), t, 15.0 * skala(), false);
+                self.tombol(pilihan_sapa(n), alih(t), 15.0 * skala(), false);
             }
             if bisa_lomba {
-                self.tombol(pilihan_sapa(SAPAAN.len()), "Lomba mancing", 15.0 * skala(), true);
+                self.tombol(pilihan_sapa(SAPAAN.len()), alih("Lomba mancing"), 15.0 * skala(), true);
             }
         }
     }
@@ -677,7 +690,7 @@ impl Tampilan {
         let s = skala();
         let k = self.kotak_tujuan(d);
         self.papan(k, 1.0);
-        let judul = if d.tamat() { "Hari-hari biasa" } else { BAB[d.bab()] };
+        let judul = alih(if d.tamat() { "Hari-hari biasa" } else { BAB[d.bab()] });
         self.tulis(judul, k.x + 11.0 * s, k.y + 14.0 * s, 12.0 * s, 0.0, BATA);
         for (i, b) in self.bungkus(&d.teks_tujuan(), 13.0 * s, 200.0 * s).iter().enumerate() {
             self.tulis(b, k.x + 11.0 * s, k.y + (32.0 + i as f32 * 17.0) * s, 13.0 * s, 0.0, ULIN);
@@ -693,7 +706,7 @@ impl Tampilan {
         let k = papan_tujuan(tampak.clone().count());
         self.papan(k, 1.0);
         let y = k.y + 14.0 * s;
-        self.tulis("Lomba mancing", k.x + 11.0 * s, y, 12.0 * s, 0.0, BATA);
+        self.tulis(alih("Lomba mancing"), k.x + 11.0 * s, y, 12.0 * s, 0.0, BATA);
         let detik = sisa.ceil() as u32;
         let waktu = format!("{}:{:02}", detik / 60, detik % 60);
         self.tulis(&waktu, k.right() - 11.0 * s, y, 13.0 * s, 1.0, if detik <= 10 { BATA } else { ULIN });
@@ -717,9 +730,9 @@ impl Tampilan {
             return;
         }
         let judul = match papan.first() {
-            Some(p) if p.gram == 0 => "Tidak ada yang dapat ikan".to_string(),
-            Some(p) if p.aku => "Kamu menang!".to_string(),
-            Some(p) => format!("{} menang!", p.nama),
+            Some(p) if p.gram == 0 => alih("Tidak ada yang dapat ikan").to_string(),
+            Some(p) if p.aku => alih("Kamu menang!").to_string(),
+            Some(p) => rangkai("{1} menang!", &[&p.nama]),
             None => return,
         };
         self.tulis(&judul, l / 2.0, k.y + 32.0 * s, 24.0 * s, 0.5, ULIN);
@@ -734,7 +747,7 @@ impl Tampilan {
                 self.tulis(&singkat_berat(p.gram), k.right() - 20.0 * s, y, 16.0 * s, 1.0, ULIN);
             }
         }
-        let bawah = if aku_menang(papan) { format!("Hadiahnya {}", rupiah(HADIAH)) } else { "Tantang lagi dari tombol sapa".to_string() };
+        let bawah = if aku_menang(papan) { rangkai("Hadiahnya {1}", &[&rupiah(HADIAH)]) } else { alih("Tantang lagi dari tombol sapa").to_string() };
         self.tulis(&bawah, l / 2.0, k.bottom() - 28.0 * s, 14.0 * s, 0.5, BATA);
     }
 
@@ -773,15 +786,15 @@ impl Tampilan {
         let s = tutup.h / 34.0;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
         self.papan(k, 1.0);
-        self.tulis("Rumah Abah", k.x + 18.0 * s, tutup.center().y, 20.0 * s, 0.0, ULIN);
+        self.tulis(alih("Rumah Abah"), k.x + 18.0 * s, tutup.center().y, 20.0 * s, 0.0, ULIN);
         self.tombol(tutup, "X", 17.0 * s, false);
         let (judul, ket) = match PERBAIKAN.get(d.rumah) {
-            Some(p) => (format!("Perbaiki: {}", p.nama), format!("{}, {}", rupiah(p.harga), p.efek)),
-            None => ("Rumah sudah selesai diperbaiki".to_string(), "Semua manfaatnya terasa tiap hari".to_string()),
+            Some(p) => (rangkai("Perbaiki: {1}", &[&alih(p.nama)]), format!("{}, {}", rupiah(p.harga), alih(p.efek))),
+            None => (alih("Rumah sudah selesai diperbaiki").to_string(), alih("Semua manfaatnya terasa tiap hari").to_string()),
         };
         let isi = [
-            ("bantal", "Tidur".to_string(), format!("Ganti hari, energi penuh lagi jadi {}", d.energi_penuh())),
-            ("baju", "Ganti baju".to_string(), "Rambut dan baju bisa diganti kapan saja".to_string()),
+            ("bantal", alih("Tidur").to_string(), rangkai("Ganti hari, energi penuh lagi jadi {1}", &[&d.energi_penuh()])),
+            ("baju", alih("Ganti baju").to_string(), alih("Rambut dan baju bisa diganti kapan saja").to_string()),
             ("palu", judul, ket),
         ];
         for (n, (b, (ikon, judul, ket))) in baris.into_iter().zip(isi).enumerate() {
@@ -801,13 +814,13 @@ impl Tampilan {
         let x = k.x + 18.0 * s;
         atlas.gambar("buku", vec2(x + 12.0 * s, k.y + 30.0 * s), 0.9 * s, WHITE);
         let judul = match d.bab() {
-            0 => "Prolog: Pulang".to_string(),
-            n if n < BAB.len() => format!("Bab {n}: {}", BAB[n]),
-            _ => format!("Tamat di hari ke-{}", d.hari_tamat),
+            0 => alih("Prolog: Pulang").to_string(),
+            n if n < BAB.len() => rangkai("Bab {1}: {2}", &[&n, &alih(BAB[n])]),
+            _ => rangkai("Tamat di hari ke-{1}", &[&d.hari_tamat]),
         };
         self.tulis(&judul, x + 36.0 * s, k.y + 30.0 * s, 19.0 * s, 0.0, ULIN);
         let mut y = k.y + 66.0 * s;
-        let tujuan = if d.tamat() { PASAR_BUKA.to_string() } else { d.teks_tujuan() };
+        let tujuan = if d.tamat() { alih(PASAR_BUKA).to_string() } else { d.teks_tujuan() };
         for b in self.bungkus(&tujuan, 15.0 * s, l - 36.0 * s) {
             self.tulis(&b, x, y, 15.0 * s, 0.0, ULIN);
             y += 20.0 * s;
@@ -816,14 +829,14 @@ impl Tampilan {
         let maju = d.langkah as f32 / LANGKAH.len() as f32;
         self.batang(Rect::new(x, y, l - 36.0 * s, 9.0 * s), maju, DAUN);
         y += 28.0 * s;
-        let utang = if d.sisa_utang() == 0 { "Utang Abah: lunas".to_string() } else { format!("Sisa utang Abah: {}", rupiah(d.sisa_utang())) };
+        let utang = if d.sisa_utang() == 0 { alih("Utang Abah: lunas").to_string() } else { rangkai("Sisa utang Abah: {1}", &[&rupiah(d.sisa_utang())]) };
         self.tulis(&utang, x, y, 15.0 * s, 0.0, BATA);
 
         if d.bab() >= BAB_PESANAN {
             y += 36.0 * s;
-            self.tulis(&format!("Pesanan hari ini ({} sudah diantar)", d.pesanan_diantar), x, y, 16.0 * s, 0.0, ULIN);
+            self.tulis(&rangkai("Pesanan hari ini ({1} sudah diantar)", &[&d.pesanan_diantar]), x, y, 16.0 * s, 0.0, ULIN);
             y += 24.0 * s;
-            let teks = d.pesanan().map_or("Beres. Besok ada lagi.".to_string(), |p| d.teks_pesanan(p));
+            let teks = d.pesanan().map_or(alih("Beres. Besok ada lagi.").to_string(), |p| d.teks_pesanan(p));
             for b in self.bungkus(&teks, 13.0 * s, l - 36.0 * s) {
                 self.tulis(&b, x, y, 13.0 * s, 0.0, ULIN);
                 y += 17.0 * s;
@@ -832,13 +845,13 @@ impl Tampilan {
         }
 
         y += 36.0 * s;
-        self.tulis("Permintaan warga", x, y, 16.0 * s, 0.0, ULIN);
+        self.tulis(alih("Permintaan warga"), x, y, 16.0 * s, 0.0, ULIN);
         y += 26.0 * s;
         let mut kosong = true;
         for (n, p) in PERMINTAAN.iter().enumerate() {
             let (teks, warna) = match d.keadaan_minta(n) {
                 Minta::Jalan => (d.teks_minta(n), ULIN),
-                Minta::Selesai => (format!("{}, selesai", p.nama), DAUN),
+                Minta::Selesai => (rangkai("{1}, selesai", &[&alih(p.nama)]), DAUN),
                 _ => continue,
             };
             kosong = false;
@@ -849,7 +862,7 @@ impl Tampilan {
             y += 4.0 * s;
         }
         if kosong {
-            self.tulis("Belum ada. Coba ngobrol dengan warga.", x, y, 13.0 * s, 0.0, ULIN);
+            self.tulis(alih("Belum ada. Coba ngobrol dengan warga."), x, y, 13.0 * s, 0.0, ULIN);
         }
     }
 
@@ -858,9 +871,9 @@ impl Tampilan {
         let (l, t) = (screen_width(), screen_height());
         let a = (umur * 2.5).min(1.0);
         draw_rectangle(0.0, 0.0, l, t, Color::new(0.10, 0.13, 0.15, 1.0));
-        self.tulis(&format!("Bab {bab}"), l / 2.0, t / 2.0 - 34.0, 18.0, 0.5, alfa(KUNYIT, a));
+        self.tulis(&rangkai("Bab {1}", &[&bab]), l / 2.0, t / 2.0 - 34.0, 18.0, 0.5, alfa(KUNYIT, a));
         let ukuran = 34.0f32.min(l / 13.0);
-        self.tulis(BAB[bab], l / 2.0, t / 2.0 + 6.0, ukuran, 0.5, alfa(BERAS, (umur * 2.5 - 0.8).clamp(0.0, 1.0)));
+        self.tulis(alih(BAB[bab]), l / 2.0, t / 2.0 + 6.0, ukuran, 0.5, alfa(BERAS, (umur * 2.5 - 0.8).clamp(0.0, 1.0)));
     }
 
     pub fn tamat(&self, d: &Dunia, umur: f32) {
@@ -869,14 +882,14 @@ impl Tampilan {
         let (l, t) = (screen_width(), screen_height());
         let k = Rect::new(l / 2.0 - 165.0 * s, t - 190.0 * s, 330.0 * s, 160.0 * s);
         self.papan(k, a);
-        self.tulis("Tamat", l / 2.0, k.y + 34.0 * s, 30.0 * s, 0.5, alfa(ULIN, a));
-        let hari = format!("Utang Abah lunas di hari ke-{}.", d.hari_tamat);
-        let ket = [&hari, "Kampungnya masih di sini. Pasar terapung", "sekarang buka tiap pagi untukmu."];
+        self.tulis(alih("Tamat"), l / 2.0, k.y + 34.0 * s, 30.0 * s, 0.5, alfa(ULIN, a));
+        let hari = rangkai("Utang Abah lunas di hari ke-{1}.", &[&d.hari_tamat]);
+        let ket = [&hari, alih("Kampungnya masih di sini. Pasar terapung"), alih("sekarang buka tiap pagi untukmu.")];
         for (i, b) in ket.iter().enumerate() {
             self.tulis(b, l / 2.0, k.y + (72.0 + i as f32 * 20.0) * s, 14.0 * s, 0.5, alfa(ULIN, a));
         }
         if umur > 1.5 {
-            self.tulis("Ketuk untuk kembali ke kampung", l / 2.0, k.bottom() - 16.0 * s, 12.0 * s, 0.5, BATA);
+            self.tulis(alih("Ketuk untuk kembali ke kampung"), l / 2.0, k.bottom() - 16.0 * s, 12.0 * s, 0.5, BATA);
         }
     }
 
@@ -888,9 +901,9 @@ impl Tampilan {
         let y = k.y + 19.0 * s;
         // Dibulatkan ke 10 menit supaya angkanya tidak gelisah
         let menit = d.menit as u32 / 10 * 10;
-        self.tulis(&format!("Hari {}", d.hari), k.x + 11.0 * s, y, 16.0 * s, 0.0, ULIN);
-        self.tulis(&format!("{:02}.{:02}", menit / 60 % 24, menit % 60), k.right() - 11.0 * s, y, 16.0 * s, 1.0, ULIN);
-        self.tulis("Energi", k.x + 11.0 * s, k.y + 41.0 * s, 12.0 * s, 0.0, ULIN);
+        self.tulis(&rangkai("Hari {1}", &[&d.hari]), k.x + 11.0 * s, y, 16.0 * s, 0.0, ULIN);
+        self.tulis(&jam(menit), k.right() - 11.0 * s, y, 16.0 * s, 1.0, ULIN);
+        self.tulis(alih("Energi"), k.x + 11.0 * s, k.y + 41.0 * s, 12.0 * s, 0.0, ULIN);
         let batang = Rect::new(k.x + 58.0 * s, k.y + 37.0 * s, k.w - 69.0 * s, 9.0 * s);
         self.batang(batang, d.energi / d.energi_penuh(), if d.energi < 20.0 { BATA } else { DAUN });
 
@@ -976,7 +989,7 @@ impl Tampilan {
     pub fn gigit(&self, kepala: Vec2, sisa: f32) {
         let umur = WAKTU_GIGIT - sisa;
         let s = skala();
-        self.papan_teks("Ketuk!", kepala.x, kepala.y - 26.0 * s, 24.0 * s * lenting(umur / 0.15).max(0.3), 1.0);
+        self.papan_teks(alih("Ketuk!"), kepala.x, kepala.y - 26.0 * s, 24.0 * s * lenting(umur / 0.15).max(0.3), 1.0);
         let l = 76.0 * s;
         self.batang(Rect::new(kepala.x - l / 2.0, kepala.y + 8.0 * s, l, 6.0 * s), sisa / WAKTU_GIGIT, KUNYIT);
     }
@@ -1036,14 +1049,14 @@ impl Tampilan {
                 bulat(r * (1.0 + 0.2 * u), alfa(warna, 0.6 * (1.0 - u)));
                 cincin(r * (1.0 + 0.9 * u * (2.0 - u)), 5.0 * s * (1.0 - u) + 0.5, alfa(warna, 1.0 - u));
             }
-            let y = p.y - 16.0 * s * u;
+            let (teks, y) = (alih(teks), p.y - 16.0 * s * u);
             for (dx, dy) in [(-1.5, 0.0), (1.5, 0.0), (0.0, -1.5), (0.0, 1.5)] {
                 self.tulis(teks, p.x + dx, y + dy, 20.0 * s, 0.5, alfa(ULIN, 1.0 - u * u));
             }
             self.tulis(teks, p.x, y, 20.0 * s, 0.5, alfa(warna, 1.0 - u * u));
         }
         if petunjuk && giliran == 0 {
-            self.papan_teks("Ketuk waktu bulatannya hijau", l / 2.0, screen_height() - 34.0 * s, 15.0, 1.0);
+            self.papan_teks(alih("Ketuk waktu bulatannya hijau"), l / 2.0, screen_height() - 34.0 * s, 15.0, 1.0);
         }
     }
 
@@ -1068,9 +1081,9 @@ impl Tampilan {
         let s = skala().min((l - 24.0) / ukuran.x).min((t - 24.0) / ukuran.y);
         let k = Rect::new((l - ukuran.x * s) / 2.0, (t - ukuran.y * s) / 2.0, ukuran.x * s, ukuran.y * s);
         self.papan(k, 1.0);
-        self.tulis("Album ikan", k.x + 16.0 * s, k.y + 26.0 * s, 20.0 * s, 0.0, ULIN);
+        self.tulis(alih("Album ikan"), k.x + 16.0 * s, k.y + 26.0 * s, 20.0 * s, 0.0, ULIN);
         let dapat = d.album().filter(|(_, rekor)| *rekor > 0.0).count();
-        let teks = if dapat == d.album().count() { "Lengkap".to_string() } else { format!("{dapat} dari {} jenis", d.album().count()) };
+        let teks = if dapat == d.album().count() { alih("Lengkap").to_string() } else { rangkai("{1} dari {2} jenis", &[&dapat, &d.album().count()]) };
         self.tulis(&teks, k.right() - 16.0 * s, k.y + 26.0 * s, 15.0 * s, 1.0, BATA);
         for (n, (ikan, rekor)) in d.album().enumerate() {
             let sudut = vec2(9.0 + (n % kolom) as f32 * SEL_ALBUM.x, 48.0 + (n / kolom) as f32 * SEL_ALBUM.y);
@@ -1089,7 +1102,7 @@ impl Tampilan {
                 self.tulis(&teks, x, y(102.0), 14.0 * s, 0.5, BATA);
                 self.tulis(ikan.cerita(), x, y(122.0), 12.0 * s, 0.5, ULIN);
             } else {
-                self.tulis("Belum dapat", x, y(102.0), 14.0 * s, 0.5, alfa(ULIN, 0.7));
+                self.tulis(alih("Belum dapat"), x, y(102.0), 14.0 * s, 0.5, alfa(ULIN, 0.7));
                 self.tulis(ikan.waktu(), x, y(122.0), 12.0 * s, 0.5, ULIN);
             }
         }
@@ -1111,15 +1124,15 @@ impl Tampilan {
         self.tulis(&ikan.sebutan(panjang), l / 2.0, k.y + 124.0 * s, 22.0 * s, 0.5, ULIN);
         if ikan.barang.hanyut() {
             self.tulis(ikan.cerita(), l / 2.0, k.y + 156.0 * s, 14.0 * s, 0.5, ULIN);
-            let harga = format!("Laku {} di warung", rupiah(ikan.barang.harga()));
+            let harga = rangkai("Laku {1} di warung", &[&rupiah(ikan.barang.harga())]);
             return self.tulis(&harga, l / 2.0, k.y + 188.0 * s, 15.0 * s, 0.5, BATA);
         }
         let gram = ikan.berat(panjang);
         self.tulis(&tulis_berat(gram), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);
-        let harga = format!("Harga di warung {}", rupiah(d.harga_ikan(ikan, gram.round() as u32)));
+        let harga = rangkai("Harga di warung {1}", &[&rupiah(d.harga_ikan(ikan, gram.round() as u32))]);
         self.tulis(&harga, l / 2.0, k.y + 184.0 * s, 15.0 * s, 0.5, ULIN);
         let koma = if catatan.is_empty() { "" } else { ", " };
-        self.tulis(&format!("Panjang {panjang:.0} cm{koma}{catatan}"), l / 2.0, k.y + 208.0 * s, 13.0 * s, 0.5, ULIN);
+        self.tulis(&format!("{}{koma}{}", rangkai("Panjang {1} cm", &[&panjang.round()]), alih(catatan)), l / 2.0, k.y + 208.0 * s, 13.0 * s, 0.5, ULIN);
     }
 
     pub fn bakul(&self, d: &Dunia, atlas: &Atlas, sentuh: bool) {
@@ -1128,9 +1141,9 @@ impl Tampilan {
         let (k, kolom, album) = tata_bakul(d);
         let sel = SEL_BAKUL * s;
         self.papan(k, 1.0);
-        self.tombol(album, "Album ikan", 15.0 * s, true);
+        self.tombol(album, alih("Album ikan"), 15.0 * s, true);
         self.tuts("I", album, sentuh);
-        self.tulis("Isi bakul", k.x + 18.0, k.y + 24.0 * s, 20.0 * s, 0.0, ULIN);
+        self.tulis(alih("Isi bakul"), k.x + 18.0, k.y + 24.0 * s, 20.0 * s, 0.0, ULIN);
         for (i, b) in isi_bakul(d).into_iter().enumerate() {
             let p = vec2(k.x + 8.0 + (i % kolom) as f32 * sel.x, k.y + 44.0 * s + (i / kolom) as f32 * sel.y);
             let tengah = p + vec2(sel.x / 2.0, sel.y * 0.36);
@@ -1149,7 +1162,7 @@ impl Tampilan {
         let (l, t) = (screen_width(), screen_height());
         draw_rectangle(0.0, 0.0, l, t, Color::new(0.10, 0.13, 0.15, gelap));
         if gelap >= 1.0 {
-            self.tulis(&format!("Hari {hari}"), l / 2.0, t / 2.0, 38.0, 0.5, BERAS);
+            self.tulis(&rangkai("Hari {1}", &[&hari]), l / 2.0, t / 2.0, 38.0, 0.5, BERAS);
             let baris = catatan.iter().flat_map(|c| self.bungkus(c, 15.0, l - 40.0));
             for (i, b) in baris.enumerate() {
                 self.tulis(&b, l / 2.0, t / 2.0 + 40.0 + i as f32 * 24.0, 15.0, 0.5, KUNYIT);

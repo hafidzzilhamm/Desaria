@@ -1,5 +1,6 @@
 //! Keadaan permainan: hari, jam, energi, isi bakul, dan kebun.
 
+use crate::bahasa::{alih, rangkai};
 use crate::barang::{
     Ikan, IKAN,
     Barang::{self, *},
@@ -421,7 +422,7 @@ impl Dunia {
             1 | 2 => ada_tanaman.then_some("Talang di atap menyiram kebunmu semalaman"),
             _ => Some("Tetangga menaruh tiga bibit di teras"),
         };
-        rumah.map(str::to_string).into_iter().chain(self.pesanan().map(|p| self.teks_pesanan(p))).collect()
+        rumah.map(|r| alih(r).to_string()).into_iter().chain(self.pesanan().map(|p| self.teks_pesanan(p))).collect()
     }
 
     /// Memilih bibit berikutnya yang masih ada.
@@ -610,7 +611,7 @@ impl Dunia {
     }
     pub fn teks_pesanan(&self, p: &Pesanan) -> String {
         let bayar = crate::tampilan::rupiah(p.bayaran());
-        format!("{} memesan {} {}, dibayar {bayar}", warga::NAMA[p.warga], p.jumlah, p.barang.nama().to_lowercase())
+        rangkai("{1} memesan {2} {3}, dibayar {4}", &[&warga::NAMA[p.warga], &p.jumlah, &p.barang.nama().to_lowercase(), &bayar])
     }
 
     /// Dua lubuk hari ini, yang masih ada ikannya. Tempatnya berpindah tiap hari.
@@ -656,23 +657,23 @@ impl Dunia {
             let pesanan = self.pesanan().filter(|p| self.menit < warga::PULANG[p.warga] * 60.0);
             return match pesanan {
                 Some(p) => format!("{} ({}/{})", self.teks_pesanan(p), self.punya(p.barang).min(p.jumlah), p.jumlah),
-                None => PASAR_BUKA.to_string(),
+                None => alih(PASAR_BUKA).to_string(),
             };
         };
         if let Some(n) = self.sudah_pulang() {
-            return format!("{} sudah pulang. Tidur dulu di rumah Abah, temui lagi besok", warga::NAMA[n]);
+            return rangkai("{1} sudah pulang. Tidur dulu di rumah Abah, temui lagi besok", &[&warga::NAMA[n]]);
         }
         let maju = match l.tugas {
             Tugas::Hitung(_, n) if n > 1 => format!(" ({}/{n})", self.hitung.min(n)),
             Tugas::Antar(butuh, _) => format!(" ({})", self.kemajuan(butuh)),
-            Tugas::Bayar(n, _) if self.uang < n => format!(" (perlu {})", crate::tampilan::rupiah(n)),
-            Tugas::Kumpul(n) => format!(" (kurang {})", crate::tampilan::rupiah(n.saturating_sub(self.uang))),
+            Tugas::Bayar(n, _) if self.uang < n => rangkai(" (perlu {1})", &[&crate::tampilan::rupiah(n)]),
+            Tugas::Kumpul(n) => rangkai(" (kurang {1})", &[&crate::tampilan::rupiah(n.saturating_sub(self.uang))]),
             _ => String::new(),
         };
-        format!("{}{maju}", l.tujuan)
+        format!("{}{maju}", alih(l.tujuan))
     }
     pub fn teks_minta(&self, n: usize) -> String {
-        format!("{} ({})", PERMINTAAN[n].nama, self.kemajuan(PERMINTAAN[n].butuh))
+        format!("{} ({})", alih(PERMINTAAN[n].nama), self.kemajuan(PERMINTAAN[n].butuh))
     }
 }
 
