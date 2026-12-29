@@ -6,6 +6,7 @@ mod efek;
 mod gambar;
 mod hujan;
 mod kontrol;
+mod lomba;
 mod mancing;
 mod pemain;
 mod permainan;

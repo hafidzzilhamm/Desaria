@@ -448,6 +448,42 @@ pub static PERMINTAAN: [Permintaan; 4] = [
     },
 ];
 
+/// Pesanan harian. Berganti tiap hari dan hangus kalau tidak diantar.
+#[derive(Debug)]
+pub struct Pesanan {
+    pub warga: usize,
+    pub barang: Barang,
+    pub jumlah: u32,
+    pub minta: &'static str,
+    pub selesai: &'static str,
+}
+const fn pesanan(warga: usize, barang: Barang, jumlah: u32, minta: &'static str, selesai: &'static str) -> Pesanan {
+    Pesanan { warga, barang, jumlah, minta, selesai }
+}
+impl Pesanan {
+    /// Dua kali harga warung.
+    pub fn bayaran(&self) -> u32 {
+        self.barang.harga() * self.jumlah * 2
+    }
+}
+
+pub const BAB_PESANAN: usize = 2; // bab pertama yang ada pesanannya
+/// Warganya berurutan supaya bergiliran.
+pub static PESANAN: [Pesanan; 12] = [
+    pesanan(IMAH, Cabai, 5, "Cabai Acil habis lagi. Lima saja, sambalnya sudah ditunggu orang.", "Pedasnya pas. Besok-besok jangan kaget kalau Acil minta lagi."),
+    pesanan(USUP, Seluang, 4, "Kai handak menggoreng seluang. Empat ekor, yang kecil saja, biar renyah.", "Nah, ini. Nanti tulangnya pun habis."),
+    pesanan(GALUH, Jagung, 4, "Ada yang pesan jagung di pasar, aku kehabisan. Empat saja.", "Pas empat. Ikam lebih tepat waktu daripada jukungku."),
+    pesanan(DARMAN, Haruan, 1, "Haruan satu, gasan ketupat Kandangan. Kubayar lebih, jadi jangan ditawar.", "Segar. Hitung dulu uangnya, baru pergi."),
+    pesanan(IMAH, Terong, 5, "Terong lima, gasan sayur bening. Yang ungunya mengkilap, nah.", "Mulus semua. Pelanggan Acil pasti minta tambah."),
+    pesanan(USUP, Papuyu, 2, "Perut Kai minta papuyu bakar. Dua ekor, satu gasan besok.", "Masih bergerak. Awas, yang ini bisa jalan sendiri pulang ke sungai."),
+    pesanan(GALUH, Sapat, 4, "Sapat empat ekor, mau kujadikan ikan asin. Harganya nanti naik tiga kali.", "Besok kujemur. Jangan bilang siapa-siapa soal harganya."),
+    pesanan(DARMAN, Jagung, 3, "Jagung tiga. Aku bosan makan nasi.", "Manis. Tanah kebunmu bagus."),
+    pesanan(IMAH, Papuyu, 3, "Papuyu tiga, gasan teman nasi kuning. Pelanggan Acil cerewet.", "Acil bayar sekarang, sebelum lupa. Kalau lupa, ingatkan."),
+    pesanan(USUP, Cabai, 3, "Sambal Kai habis. Cabai tiga, asal jangan yang manis.", "Kai cium dulu. Hachi! Nah, yang ini benar."),
+    pesanan(GALUH, Terong, 4, "Terong empat. Ibu-ibu di pasar menanyakan dari kemarin.", "Lihat saja, sebentar lagi habis. Tarima kasih, {nama}."),
+    pesanan(DARMAN, Sapat, 3, "Sapat tiga ekor. Istriku yang minta, jadi jangan sampai lupa.", "Bagus. Istriku titip salam."),
+];
+
 #[cfg(test)]
 mod tes {
     use super::*;
@@ -457,7 +493,8 @@ mod tes {
         let utama = LANGKAH.iter().flat_map(|l| l.adegan);
         let samping = PERMINTAAN.iter().flat_map(|p| p.minta.iter().chain(p.selesai));
         let belum = LANGKAH.iter().map(|l| l.belum).chain(PERMINTAAN.iter().map(|p| p.belum));
-        for t in utama.chain(samping).map(|b| b.1).chain(belum) {
+        let harian = PESANAN.iter().flat_map(|p| [p.minta, p.selesai]);
+        for t in utama.chain(samping).map(|b| b.1).chain(belum).chain(harian) {
             assert!(t.chars().count() <= 145, "terlalu panjang: {t}");
             assert!(t.is_ascii(), "huruf ini belum tentu ada: {t}");
         }

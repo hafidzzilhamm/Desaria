@@ -5,7 +5,7 @@ use crate::barang::{
     Barang::{self, *},
     SEMUA,
 };
-use crate::cerita::{Hadiah, Hal, Isi as Butuh, Tugas, BAB, LANGKAH, PERMINTAAN, UTANG};
+use crate::cerita::{Hadiah, Hal, Isi as Butuh, Pesanan, Tugas, BAB, BAB_PESANAN, LANGKAH, PERMINTAAN, PESANAN, UTANG};
 use crate::warga::{self, DARMAN};
 use macroquad::rand;
 use nanoserde::{DeJson, SerJson};
@@ -13,6 +13,7 @@ use nanoserde::{DeJson, SerJson};
 pub const BANGUN: f32 = 6.0 * 60.0;
 const TENGAH_MALAM: f32 = 24.0 * 60.0;
 const DETIK_SEHARI: f32 = 5.0 * 60.0; // lama satu hari di dunia nyata
+pub const PASAR_BUKA: &str = "Pasar terapung buka jam 06.00 sampai 09.00. Naik dari ujung titian";
 const PELUANG_HUJAN: f32 = 0.35;
 const ENERGI_KETIDURAN: f32 = 60.0;
 pub const ENERGI_MANCING: f32 = 1.0;
@@ -158,6 +159,10 @@ pub struct Dunia {
     pub hujan: (f32, f32), // menit mulai dan selesai hari ini, 0 kalau cerah
     #[nserde(default)]
     khasiat: (f32, f32), // sisa detik tiap Khasiat
+    #[nserde(default)]
+    hari_antar: u32, // hari terakhir pesanan harian diantar
+    #[nserde(default)]
+    pub pesanan_diantar: u32,
 }
 
 impl Dunia {
@@ -180,6 +185,8 @@ impl Dunia {
             hari_tamat: 0,
             hujan: (0.0, 0.0),
             khasiat: (0.0, 0.0),
+            hari_antar: 0,
+            pesanan_diantar: 0,
         }
         .rapikan();
         d.tambah(BibitCabai, 6);
@@ -398,13 +405,15 @@ impl Dunia {
         }
     }
 
-    /// Kabar dari rumah yang sudah diperbaiki, dibaca waktu bangun.
-    pub fn kabar_pagi(&self) -> Option<&'static str> {
-        match self.rumah {
+    /// Kabar dari rumah yang sudah diperbaiki dan pesanan hari ini, dibaca waktu bangun.
+    pub fn kabar_pagi(&self) -> Vec<String> {
+        let ada_tanaman = self.petak.iter().any(|p| p.isi.is_some());
+        let rumah = match self.rumah {
             0 => None,
-            1 | 2 => self.petak.iter().any(|p| p.isi.is_some()).then_some("Talang di atap menyiram kebunmu semalaman"),
+            1 | 2 => ada_tanaman.then_some("Talang di atap menyiram kebunmu semalaman"),
             _ => Some("Tetangga menaruh tiga bibit di teras"),
-        }
+        };
+        rumah.map(str::to_string).into_iter().chain(self.pesanan().map(|p| self.teks_pesanan(p))).collect()
     }
 
     /// Memilih bibit berikutnya yang masih ada.
@@ -478,10 +487,10 @@ impl Dunia {
             self.hitung += 1;
         }
     }
-    fn lengkap(&self, butuh: Butuh) -> bool {
+    fn lengkap(&self, butuh: &[(Barang, u32)]) -> bool {
         butuh.iter().all(|&(b, n)| self.punya(b) >= n)
     }
-    fn serahkan(&mut self, butuh: Butuh) {
+    fn serahkan(&mut self, butuh: &[(Barang, u32)]) {
         for &(b, n) in butuh {
             self.bakul[b as usize] -= n;
             // Yang diberikan yang paling ringan, supaya yang besar tetap bisa dijual
@@ -574,6 +583,28 @@ impl Dunia {
         Ok(p)
     }
 
+    /// Pesanan hari ini, kalau belum diantar.
+    pub fn pesanan(&self) -> Option<&'static Pesanan> {
+        let ada = self.bab() >= BAB_PESANAN && self.hari_antar != self.hari;
+        ada.then(|| &PESANAN[self.hari as usize % PESANAN.len()])
+    }
+    pub fn pesanan_siap(&self) -> Option<&'static Pesanan> {
+        self.pesanan().filter(|p| self.lengkap(&[(p.barang, p.jumlah)]))
+    }
+    /// Menyerahkan pesanan. Menghasilkan bayarannya.
+    pub fn antar_pesanan(&mut self) -> Option<u32> {
+        let p = self.pesanan_siap()?;
+        self.serahkan(&[(p.barang, p.jumlah)]);
+        self.uang += p.bayaran();
+        self.hari_antar = self.hari;
+        self.pesanan_diantar += 1;
+        Some(p.bayaran())
+    }
+    pub fn teks_pesanan(&self, p: &Pesanan) -> String {
+        let bayar = crate::tampilan::rupiah(p.bayaran());
+        format!("{} memesan {} {}, dibayar {bayar}", warga::NAMA[p.warga], p.jumlah, p.barang.nama().to_lowercase())
+    }
+
     /// Pasar terapung: tiap pagi, sesudah cerita tamat.
     pub fn pasar_buka(&self) -> bool {
         self.tamat() && self.menit < 9.0 * 60.0
@@ -597,7 +628,11 @@ impl Dunia {
     /// Tujuan sekarang beserta kemajuannya.
     pub fn teks_tujuan(&self) -> String {
         let Some(l) = LANGKAH.get(self.langkah) else {
-            return "Pasar terapung buka jam 06.00 sampai 09.00. Naik dari ujung titian".to_string();
+            let pesanan = self.pesanan().filter(|p| self.menit < warga::PULANG[p.warga] * 60.0);
+            return match pesanan {
+                Some(p) => format!("{} ({}/{})", self.teks_pesanan(p), self.punya(p.barang).min(p.jumlah), p.jumlah),
+                None => PASAR_BUKA.to_string(),
+            };
         };
         if let Some(n) = self.sudah_pulang() {
             return format!("{} sudah pulang. Tidur dulu di rumah Abah, temui lagi besok", warga::NAMA[n]);
@@ -720,6 +755,26 @@ mod tes {
     }
 
     #[test]
+    fn pesanan_harian_sekali_sehari() {
+        let mut d = Dunia::baru();
+        assert!(d.pesanan().is_none(), "prolog belum ada pesanan");
+        d.langkah = LANGKAH.len();
+        for _ in 0..PESANAN.len() {
+            let p = d.pesanan().unwrap();
+            assert!(d.antar_pesanan().is_none());
+            d.tambah(p.barang, p.jumlah);
+            assert!(p.bayaran() > d.harga_jual(p.barang, p.jumlah, true), "{p:?} lebih baik dijual ke pasar");
+            let uang = d.uang;
+            assert_eq!(d.antar_pesanan(), Some(p.bayaran()));
+            assert_eq!((d.uang, d.punya(p.barang)), (uang + p.bayaran(), 0));
+            assert!(d.pesanan().is_none() && d.antar_pesanan().is_none());
+            d.tidur(false);
+            assert_ne!(d.pesanan().unwrap().warga, p.warga, "warganya bergiliran");
+        }
+        assert_eq!(d.pesanan_diantar, 12);
+    }
+
+    #[test]
     fn khasiat_makanan_semenit() {
         let mut d = Dunia::baru();
         d.beli(&DAGANGAN[4]).unwrap();
@@ -740,10 +795,10 @@ mod tes {
         d.tambah(Patin, 1);
         d.petak[0].isi = Some((0, 0.0));
         d.tidur(false);
-        assert!(!d.petak[0].matang() && d.kabar_pagi().is_none());
+        assert!(!d.petak[0].matang() && d.kabar_pagi().is_empty());
         d.rumah = 1;
         d.tidur(false);
-        assert!(d.petak[0].matang() && d.kabar_pagi().is_some());
+        assert!(d.petak[0].matang() && d.kabar_pagi().len() == 1);
         assert_eq!((d.harga_jual(Patin, 1, false), d.punya(BibitCabai)), (35_000, 6));
         d.rumah = 3;
         d.tidur(false);

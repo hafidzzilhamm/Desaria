@@ -8,6 +8,7 @@ use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
 use crate::hujan;
 use crate::kontrol::Kontrol;
+use crate::lomba::{self, Peserta, HADIAH};
 use crate::mancing::{Hasil, Nilai, Pancing, Tahap};
 use crate::pemain::Pemain;
 use crate::peta::{iso, sinar, Kamera, Kampung};
@@ -47,12 +48,14 @@ enum Layar {
     Mancing(Pancing, Vec2),
     Tangkapan { ikan: &'static Ikan, panjang: f32, catatan: &'static str, umur: f32 },
     Tidur { umur: f32, ketiduran: bool },
+    HasilLomba { papan: Vec<Peserta>, umur: f32 },
 }
 
 /// Yang terjadi setelah obrolan selesai.
 #[derive(Clone, Copy)]
 enum Lalu {
     Biasa,
+    Pesanan,
     Cerita,
     TerimaMinta(usize),
     SelesaiMinta(usize),
@@ -115,6 +118,7 @@ pub struct Permainan {
     lembar_tokoh: Texture2D,
     cahaya: Texture2D,
     lukisan: Option<(usize, Texture2D)>,
+    hasil_lomba: Option<Vec<Peserta>>, // menunggu layar kembali ke Main
     pesan: Option<(String, f32)>,
     setelan: Setelan,
     layar_penuh: Option<bool>,
@@ -147,6 +151,7 @@ impl Permainan {
             lembar_tokoh: tekstur(include_bytes!("../aset/orang.png")),
             cahaya: bulatan_cahaya(),
             lukisan: None,
+            hasil_lomba: None,
             pesan: None,
             setelan: Setelan::muat(),
             layar_penuh: None,
@@ -167,6 +172,7 @@ impl Permainan {
         uji::terapkan(self);
         if !self.di_judul() && !matches!(self.layar, Layar::BuatTokoh { .. }) {
             self.bareng.maju(dt, &self.nama, self.rupa, &self.tokoh);
+            self.maju_lomba();
             self.tumbuhkan(dt);
             self.jeda_simpan -= dt;
             if self.jeda_simpan <= 0.0 {
@@ -260,6 +266,8 @@ impl Permainan {
         self.rupa = Rupa::default();
         self.tokoh = Pemain::baru(AWAL, self.rupa.lapisan());
         self.bareng.tamu.clear();
+        self.bareng.lomba = Default::default();
+        self.hasil_lomba = None;
         self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
         self.atur_bangunan();
         self.kamera = Kamera::baru(PEMANDANGAN);
@@ -316,6 +324,12 @@ impl Permainan {
             }
             Layar::Album => {
                 if self.kontrol.tekan() || is_key_pressed(KeyCode::I) || is_key_pressed(KeyCode::Escape) {
+                    self.layar = Layar::Main;
+                }
+            }
+            Layar::HasilLomba { umur, .. } => {
+                *umur += dt;
+                if *umur > 0.8 && self.kontrol.tekan() {
                     self.layar = Layar::Main;
                 }
             }
@@ -586,6 +600,11 @@ impl Permainan {
                     self.layar = Layar::Bab { umur: 0.0 };
                 }
             }
+            Lalu::Pesanan => {
+                if let Some(uang) = self.dunia.antar_pesanan() {
+                    self.umumkan(&[Hadiah::Uang(uang)]);
+                }
+            }
             Lalu::TerimaMinta(n) => {
                 self.dunia.terima_minta(n);
                 self.pesan = Some((format!("Dicatat: {}", PERMINTAAN[n].nama), 0.0));
@@ -639,13 +658,17 @@ impl Permainan {
                 return self.mulai_adegan(p.minta, Lalu::TerimaMinta(m));
             }
         }
+        let pesanan = self.dunia.pesanan().filter(|p| p.warga == n);
+        if let (Some(p), true) = (pesanan, self.dunia.pesanan_siap().is_some()) {
+            return self.mulai_adegan(&[(Siapa::Warga(n), p.selesai)], Lalu::Pesanan);
+        }
         // Selang-seling antara mengingatkan dan mengobrol
         let kali = self.dunia.obrolan[n];
         self.dunia.obrolan[n] = kali.wrapping_add(1);
         let ingat = match (langkah, permintaan) {
             (Some(l), _) if dituju => Some(l.belum),
             (_, Some((m, p))) if self.dunia.keadaan_minta(m) == Minta::Jalan => Some(p.belum),
-            _ => None,
+            _ => pesanan.map(|p| p.minta),
         };
         let kata = match ingat {
             Some(k) if kali.is_multiple_of(2) => k,
@@ -715,7 +738,8 @@ impl Permainan {
     fn warga_perlu(&self) -> impl Iterator<Item = &Warga> {
         let perlu = |n: usize| self.dunia.keadaan_minta(n) == Minta::Tawar || self.dunia.minta_siap(n);
         let siap = PERMINTAAN.iter().enumerate().filter(move |(n, _)| perlu(*n)).map(|(_, p)| &self.warga[p.warga]);
-        siap.filter(|w| w.ada(self.dunia.menit))
+        let pesanan = self.dunia.pesanan_siap().map(|p| &self.warga[p.warga]);
+        siap.chain(pesanan).filter(|w| w.ada(self.dunia.menit))
     }
 
     /// Papan main bareng dan tombol sapaan. True kalau ada yang ditekan.
@@ -737,12 +761,52 @@ impl Permainan {
                 self.pilih_sapa = false;
                 return true;
             }
+            if self.bisa_lomba() && self.kontrol.ketuk(tampilan::pilihan_sapa(SAPAAN.len())) {
+                self.bareng.lomba.mulai(rand::rand() % 1_000_000_000 + 1);
+                self.pilih_sapa = false;
+                self.umumkan_lomba("Lomba dimulai. Ikan terberat menang!".to_string());
+                return true;
+            }
         }
+        let c = &mut self.kontrol;
         if c.ketuk(tampilan::tombol_sapa()) || is_key_pressed(KeyCode::T) {
             self.pilih_sapa = !self.pilih_sapa;
             return true;
         }
         false
+    }
+
+    fn bisa_lomba(&self) -> bool {
+        !self.bareng.tamu.is_empty() && self.bareng.lomba.sisa().is_none()
+    }
+
+    fn umumkan_lomba(&mut self, pesan: String) {
+        Bunyi::Gong.main();
+        self.pesan = Some((pesan, 0.0));
+    }
+
+    fn maju_lomba(&mut self) {
+        if let Some(nama) = self.bareng.pengajak.take() {
+            self.umumkan_lomba(format!("{nama} mengajak lomba. Ikan terberat menang!"));
+        }
+        // Waktu nyata, bukan `dt` yang dibatasi, supaya jam semua pemain sama
+        if self.bareng.lomba.maju(get_frame_time()) {
+            let papan = self.bareng.papan_lomba(&self.nama);
+            self.bareng.lomba.selesai();
+            if lomba::aku_menang(&papan) {
+                self.dunia.uang += HADIAH;
+            }
+            self.hasil_lomba = Some(papan);
+        }
+        // Yang masih menarik ikan dibiarkan selesai dulu
+        if !matches!(self.layar, Layar::Main) {
+            return;
+        }
+        if let Some(papan) = self.hasil_lomba.take() {
+            self.kontrol.lepas_stik();
+            Bunyi::Gong.main();
+            self.layar = Layar::HasilLomba { papan, umur: 0.0 };
+        }
     }
 
     /// Memajukan jam dan cuaca. True kalau sudah tengah malam.
@@ -999,6 +1063,7 @@ impl Permainan {
                 let panjang = kecil + (besar - kecil) * rand::gen_range(0.0f32, 1.0).powf(2.5 - 1.8 * mutu);
                 let biasa = if mutu > 0.99 { "semua ketukan pas" } else { "" };
                 let catatan = self.dunia.catat_ikan(ikan.barang, panjang).unwrap_or(biasa);
+                self.catat_lomba(ikan, panjang);
                 self.layar = Layar::Tangkapan { ikan, panjang, catatan, umur: 0.0 };
                 return;
             }
@@ -1007,6 +1072,12 @@ impl Permainan {
         };
         Bunyi::Lepas.main();
         self.pesan = Some((pesan.to_string(), 0.0));
+    }
+
+    fn catat_lomba(&mut self, ikan: &Ikan, panjang: f32) {
+        if !ikan.barang.hanyut() {
+            self.bareng.lomba.tangkap(ikan.berat(panjang).round() as u32, ikan.barang);
+        }
     }
 
     pub fn gambar(&mut self, dt: f32) {
@@ -1100,11 +1171,14 @@ impl Permainan {
         match &self.layar {
             Layar::Main => {
                 self.kontrol.gambar_stik();
-                self.ui.tujuan(&self.dunia, sentuh);
+                match self.bareng.lomba.sisa() {
+                    Some(sisa) => self.ui.lomba(&self.bareng.papan_lomba(&self.nama), sisa),
+                    None => self.ui.tujuan(&self.dunia, sentuh),
+                }
                 if self.setelan.peta {
                     self.ui.peta_kecil(&self.tanda_peta(), sentuh);
                 }
-                self.ui.tombol_kanan(self.bareng.nyala, self.pilih_sapa, &self.atlas, sentuh);
+                self.ui.tombol_kanan(self.bareng.nyala, self.pilih_sapa, self.bisa_lomba(), &self.atlas, sentuh);
                 if let Some(aksi) = aksi {
                     let (teks, ikon) = match aksi {
                         Aksi::Rumah if self.dunia.malam() => ("Tidur", "bantal"),
@@ -1134,7 +1208,7 @@ impl Permainan {
         self.gambar_papan(sentuh);
         let tertutup = matches!(self.layar, Layar::Album | Layar::Catatan | Layar::Rumah | Layar::Peta | Layar::Setelan { .. });
         if let Some((teks, umur)) = self.pesan.as_ref().filter(|_| !tertutup) {
-            self.ui.pesan(teks, *umur, matches!(self.layar, Layar::Main));
+            self.ui.pesan(teks, *umur, matches!(self.layar, Layar::Main | Layar::Bicara { .. }));
         }
     }
 
@@ -1163,10 +1237,14 @@ impl Permainan {
             Layar::Tangkapan { ikan, panjang, catatan, umur } => self.ui.tangkapan(&self.dunia, ikan, *panjang, catatan, *umur),
             Layar::Tidur { umur, ketiduran } => {
                 let gelap = (umur / 0.6).min((3.0 - umur) / 0.7).clamp(0.0, 1.0);
-                let catatan = if *ketiduran { Some("Kamu ketiduran di luar, badan kurang segar") } else { self.dunia.kabar_pagi() };
+                let mut catatan = self.dunia.kabar_pagi();
+                if *ketiduran {
+                    catatan.insert(0, "Kamu ketiduran di luar, badan kurang segar".to_string());
+                }
                 // Tulisan baru muncul setelah harinya berganti
-                self.ui.tidur(gelap.min(if *umur < 0.7 { 0.99 } else { 1.0 }), self.dunia.hari, catatan);
+                self.ui.tidur(gelap.min(if *umur < 0.7 { 0.99 } else { 1.0 }), self.dunia.hari, &catatan);
             }
+            Layar::HasilLomba { papan, umur } => self.ui.hasil_lomba(papan, *umur, &self.atlas),
             _ => {}
         }
     }
@@ -1304,6 +1382,7 @@ pub mod uji {
         static PENUHI: Cell<bool> = const { Cell::new(false) };
         static BULATAN: Cell<[f32; 3]> = const { Cell::new([0.0; 3]) };
         static IKAN_KE: Cell<Option<(usize, f32)>> = const { Cell::new(None) };
+        static LOMBA: Cell<f32> = const { Cell::new(0.0) };
         static HUJAN: Cell<bool> = const { Cell::new(false) };
         static MENIT: Cell<Option<f32>> = const { Cell::new(None) };
         static PETAK_KE: Cell<Option<(usize, i32, f32)>> = const { Cell::new(None) };
@@ -1325,6 +1404,7 @@ pub mod uji {
             let ikan = &crate::barang::IKAN[n];
             let panjang = ikan.panjang.0 + (ikan.panjang.1 - ikan.panjang.0) * bagian;
             let catatan = p.dunia.catat_ikan(ikan.barang, panjang).unwrap_or("");
+            p.catat_lomba(ikan, panjang);
             p.layar = Layar::Tangkapan { ikan, panjang, catatan, umur: 0.0 };
         }
         if let Some((n, jenis, bagian)) = PETAK_KE.take() {
@@ -1353,6 +1433,7 @@ pub mod uji {
             pancing.ikan = &crate::barang::IKAN[n];
             pancing.tahap = Tahap::Gigit(crate::mancing::WAKTU_GIGIT);
         }
+        p.bareng.lomba.maju(LOMBA.take());
         if HUJAN.take() {
             p.dunia.hujan = (p.dunia.menit + 1.0, p.dunia.menit + 400.0);
         }
@@ -1397,6 +1478,7 @@ pub mod uji {
             Layar::Album => 24,
             Layar::Bab { .. } => 20,
             Layar::Tamat { .. } => 21,
+            Layar::HasilLomba { .. } => 25,
             Layar::Warung { .. } => 6,
             Layar::Bicara { .. } => 7,
             Layar::Main => 1,
@@ -1410,6 +1492,10 @@ pub mod uji {
                 Tahap::Tarik(_) => 13,
             },
         });
+    }
+    #[no_mangle]
+    pub extern "C" fn uji_lomba(detik: f32) {
+        LOMBA.set(detik);
     }
     #[no_mangle]
     pub extern "C" fn uji_keadaan() -> i32 {

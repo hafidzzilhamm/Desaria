@@ -17,6 +17,7 @@
       i: String(id).slice(0, 60), n: String(k.n ?? '').slice(0, 12),
       r: Array.isArray(k.r) ? k.r.slice(0, 5).map((v) => Math.floor(angka(v, 0, 255))) : [],
       x: angka(k.x, 0, 32), y: angka(k.y, 0, 32), h: Math.floor(angka(k.h, 0, 7)), s: Math.floor(angka(k.s, 0, 9)),
+      l: Array.isArray(k.l) ? k.l.slice(0, 4).map((v) => Math.floor(angka(v, 0, 4294967295))) : [], // lomba mancing
     };
   }
 

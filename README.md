@@ -15,6 +15,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 
 - Cerita utama: prolog, lima bab, dan epilog, dengan lima lukisan
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
+- Pesanan harian: tiap pagi seorang warga memesan sesuatu dan membayar dua kali harga warung
 - Memancing enam jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
 - Berat ikan dalam gram dan kilogram, dihitung dari panjangnya dengan rumus panjang-berat tiap jenis ikan. Harganya mengikuti beratnya
 - Sekitar satu dari sepuluh lemparan yang tersangkut bukan ikan: sandal, kain, plastik, botol, atau sampah. Semuanya laku di warung
@@ -28,6 +29,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, dan layar penuh
 - Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
 - Main bareng sampai 8 orang lewat kode kampung, dibuka dari pengaturan
+- Lomba mancing waktu main bareng: tiga menit, ikan terberat menang. Dimulai dari tombol sapa
 - Musik petikan senar dan suling, suara sungai, hujan, burung, dan jangkrik
 - Satu hari lamanya 5 menit. Permainan tersimpan otomatis di browser
 
@@ -55,7 +57,7 @@ Rust, [Macroquad](https://macroquad.rs), dan WebAssembly, ditambah HTML, CSS, da
 
 - **Gambar dari kode.** Bangunan, orang, ikan, dan lukisan ditulis sebagai SVG di `seni/`, lalu dirakit menjadi satu lembar gambar. Tokoh disusun dari lapisan rambut, baju, dan badan yang warnanya diatur saat bermain.
 - **Suara dari kode.** `seni/suara.py` menghitung petikan senar, suling, babun, dan gong, lalu menyusun lagunya.
-- **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, dan sapaan. Kebun, uang, dan hari tetap milik masing-masing.
+- **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, sapaan, dan ikan terberat waktu lomba. Kebun, uang, dan hari tetap milik masing-masing.
 - **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki.
 
 ## Menjalankan sendiri

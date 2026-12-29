@@ -1,6 +1,7 @@
 //! Main bareng: mengirim kabar tokoh sendiri dan menampilkan tamu.
 //! Sambungannya diurus `web/bareng.js`. Kebun, uang, dan hari tetap milik masing-masing.
 
+use crate::lomba::{Catatan, Lomba, Peserta};
 use crate::pemain::Pemain;
 use crate::rupa::{rapikan_nama, Rupa};
 use crate::suara::Bunyi;
@@ -23,6 +24,7 @@ struct Kabar {
     y: f32,
     h: u8, // bit 0 hadap kanan, bit 1 hadap belakang, bit 2 berjalan
     s: u8, // sapaan, 0 kalau tidak ada
+    l: Vec<u32>, // lomba mancing, lihat `Lomba::kabar`
 }
 
 #[derive(DeJson, Default)]
@@ -39,6 +41,7 @@ pub struct Tamu {
     pub sosok: Pemain,
     tujuan: Vec2,
     pub sapa: Option<&'static str>,
+    lomba: Option<Catatan>,
 }
 
 #[derive(Default)]
@@ -46,6 +49,9 @@ pub struct Bareng {
     pub nyala: bool,
     pub kode: String,
     pub tamu: Vec<Tamu>,
+    pub lomba: Lomba,
+    /// Yang baru saja mengajak lomba. Diambil permainan untuk diumumkan.
+    pub pengajak: Option<String>,
     jeda: f32,
     sapa: Option<(usize, f32)>,
 }
@@ -53,6 +59,10 @@ pub struct Bareng {
 impl Bareng {
     pub fn sapa(&mut self, n: usize) {
         self.sapa = Some((n, LAMA_SAPA));
+    }
+    /// Peringkat lomba yang sedang berjalan. Kosong kalau tidak ada.
+    pub fn papan_lomba(&self, namaku: &str) -> Vec<Peserta> {
+        self.lomba.papan(namaku, self.tamu.iter().map(|t| (t.nama.as_str(), t.lomba)))
     }
     pub fn sapaku(&self) -> Option<&'static str> {
         self.sapa.map(|(n, _)| SAPAAN[n])
@@ -74,6 +84,7 @@ impl Bareng {
                     y: aku.posisi.y,
                     h: aku.tanda_arah(),
                     s: self.sapa.map_or(0, |(n, _)| n as u8 + 1),
+                    l: self.lomba.kabar(),
                 };
                 web::bareng_kabar(&kabar.serialize_json());
             }
@@ -85,6 +96,9 @@ impl Bareng {
 
     fn terima(&mut self, k: Keadaan) {
         self.nyala = k.nyala;
+        if !self.nyala {
+            self.lomba = Lomba::default();
+        }
         self.kode = k.kode;
         self.tamu.retain(|t| k.orang.iter().any(|o| o.i == t.id));
         for o in k.orang {
@@ -100,6 +114,7 @@ impl Bareng {
                     sosok: Pemain::baru(tujuan, lapisan),
                     tujuan,
                     sapa: None,
+                    lomba: None,
                 });
                 self.tamu.len() - 1
             });
@@ -109,6 +124,13 @@ impl Bareng {
             t.sosok.lapisan = lapisan;
             t.sosok.atur_arah(o.h & 1 != 0, o.h & 2 != 0);
             t.sosok.jalan = o.h & 4 != 0;
+            // Yang selesai lebih dulu berhenti mengabari, jadi catatan terakhirnya disimpan
+            if let Some(l) = Lomba::baca(&o.l) {
+                t.lomba = Some(l);
+                if self.lomba.dengar(&l) {
+                    self.pengajak = Some(t.nama.clone());
+                }
+            }
             let lama = t.sapa;
             t.sapa = (o.s as usize).checked_sub(1).and_then(|n| SAPAAN.get(n).copied());
             if t.sapa.is_some() && t.sapa != lama {
