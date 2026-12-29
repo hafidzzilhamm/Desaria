@@ -95,6 +95,16 @@ def suara_hewan(potongan, dengung, lebar):
     return y
 
 
+def minyak(lama):
+    """Minyak panas: desis halus dan letupan kecil di atasnya."""
+    r, t = np.random.default_rng(11), waktu(lama)
+    y = saring(r.uniform(-1, 1, len(t)), 2200, 8500) * (0.5 + 0.5 * turun(t, 3))
+    for _ in range(55):
+        i, m = int(r.uniform(0, lama - 0.05) * SR), waktu(0.03)
+        y[i:i + len(m)] += saring(r.uniform(-1, 1, len(m)), 900, 5000) * turun(m, 190) * r.uniform(0.6, 2.4)
+    return pudar(y, 0.03, 0.5)
+
+
 def gong(f, lama=4.0):
     t = waktu(lama)
     y = sum(k * np.sin(2 * np.pi * f * r * t + p) * turun(t, l) for r, k, l, p in [
@@ -326,6 +336,7 @@ BUNYI = {
     'sapa': (sambung((0, p('F5', 0.4, 0.5), 0.7), (0.08, p('A5', 0.6, 0.5), 0.8)), 0.45),
     'ayam': (suara_hewan([(0, .08, 380, 470, 400, .6), (.19, .08, 390, 480, 400, .65), (.4, .09, 400, 500, 410, .75), (.56, .26, 430, 690, 520, 1)], [(950, 1), (2100, .5), (3300, .2)], 320), 0.34),
     'itik': (suara_hewan([(0, .17, 300, 330, 235, 1), (.25, .15, 290, 320, 230, .8), (.46, .13, 280, 305, 225, .6)], [(1250, 1), (2500, .75), (3700, .3)], 380), 0.32),
+    'goreng': (minyak(1.6), 0.26),
     'burung1': (burung([(0, .09, 3100, 3900), (.13, .09, 3900, 3300), (.27, .16, 3000, 4200), (.5, .1, 3900, 3100)]), 0.3),
     'burung2': (burung([(0, .22, 2100, 2500), (.3, .34, 2500, 1900)]), 0.3),
     'burung3': (burung([(.09 * i, .06, 4600 - 90 * i, 4000 - 60 * i) for i in range(7)]), 0.22),

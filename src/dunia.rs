@@ -94,12 +94,35 @@ impl Kerja {
 pub enum Khasiat {
     CepatGigit,
     CepatJalan,
+    IkanBesar,
+    PanenLebih,
+}
+
+impl Khasiat {
+    pub const SEMUA: [Khasiat; 4] = [Khasiat::CepatGigit, Khasiat::CepatJalan, Khasiat::IkanBesar, Khasiat::PanenLebih];
+
+    pub fn efek(self) -> &'static str {
+        alih(match self {
+            Khasiat::CepatGigit => "ikan cepat menggigit",
+            Khasiat::CepatJalan => "jalan lebih cepat",
+            Khasiat::IkanBesar => "ikannya lebih besar",
+            Khasiat::PanenLebih => "panen dapat lebih",
+        })
+    }
+    pub fn gambar(self) -> &'static str {
+        match self {
+            Khasiat::CepatGigit => "joran",
+            Khasiat::CepatJalan => "sandal",
+            Khasiat::IkanBesar => "patin",
+            Khasiat::PanenLebih => "bakul",
+        }
+    }
 }
 
 pub enum Isi {
     Bahan(Barang), // masuk bakul
     Ternak(usize), // langsung masuk kandang
-    Makanan { nama: &'static str, gambar: &'static str, energi: f32, khasiat: Khasiat, efek: &'static str },
+    Makanan { nama: &'static str, gambar: &'static str, energi: f32, khasiat: Khasiat },
 }
 
 pub struct Dagangan {
@@ -112,8 +135,8 @@ pub static DAGANGAN: [Dagangan; 8] = [
     Dagangan { isi: Isi::Bahan(BibitCabai), harga: 3_000 },
     Dagangan { isi: Isi::Bahan(BibitTerong), harga: 4_000 },
     Dagangan { isi: Isi::Bahan(BibitJagung), harga: 5_000 },
-    Dagangan { isi: Isi::Makanan { nama: "Pisang goreng", gambar: "pisangGoreng", energi: 25.0, khasiat: Khasiat::CepatGigit, efek: "ikan cepat menggigit" }, harga: 7_000 },
-    Dagangan { isi: Isi::Makanan { nama: "Es teh", gambar: "esTeh", energi: 10.0, khasiat: Khasiat::CepatJalan, efek: "jalan lebih cepat" }, harga: 3_000 },
+    Dagangan { isi: Isi::Makanan { nama: "Pisang goreng", gambar: "pisangGoreng", energi: 25.0, khasiat: Khasiat::CepatGigit }, harga: 7_000 },
+    Dagangan { isi: Isi::Makanan { nama: "Es teh", gambar: "esTeh", energi: 10.0, khasiat: Khasiat::CepatJalan }, harga: 3_000 },
     Dagangan { isi: Isi::Bahan(Dedak), harga: 2_000 },
     Dagangan { isi: Isi::Ternak(0), harga: 25_000 },
     Dagangan { isi: Isi::Ternak(1), harga: 35_000 },
@@ -168,7 +191,7 @@ pub struct Dunia {
     #[nserde(default)]
     pub hujan: (f32, f32), // menit mulai dan selesai hari ini, 0 kalau cerah
     #[nserde(default)]
-    khasiat: (f32, f32), // sisa detik tiap Khasiat
+    khasiat: (f32, f32), // sisa detik CepatGigit dan CepatJalan
     #[nserde(default)]
     hari_antar: u32, // hari terakhir pesanan harian diantar
     #[nserde(default)]
@@ -181,6 +204,8 @@ pub struct Dunia {
     pub pakan: f32, // sisa detik sampai bertelur, 0 kalau belum diberi makan
     #[nserde(default)]
     pub telur: [u32; 2], // yang belum diambil dari sarang
+    #[nserde(default)]
+    khasiat_masakan: (f32, f32), // sisa detik IkanBesar dan PanenLebih
 }
 
 impl Dunia {
@@ -209,6 +234,7 @@ impl Dunia {
             ternak: [0; 2],
             pakan: 0.0,
             telur: [0; 2],
+            khasiat_masakan: (0.0, 0.0),
         }
         .rapikan();
         d.tambah(BibitCabai, 6);
@@ -306,13 +332,36 @@ impl Dunia {
         self.rumah.checked_sub(1).map_or(100.0, |n| PERBAIKAN[n].energi)
     }
 
-    /// Sisa khasiat makanan, 1 = baru dimakan, 0 = tidak ada.
+    fn sisa_khasiat(&mut self) -> [&mut f32; 4] {
+        [&mut self.khasiat.0, &mut self.khasiat.1, &mut self.khasiat_masakan.0, &mut self.khasiat_masakan.1]
+    }
+
+    /// Sisa khasiat makanan. 0 = tidak ada, 1 = masih semenit atau lebih.
     pub fn khasiat(&self, k: Khasiat) -> f32 {
         let sisa = match k {
             Khasiat::CepatGigit => self.khasiat.0,
             Khasiat::CepatJalan => self.khasiat.1,
+            Khasiat::IkanBesar => self.khasiat_masakan.0,
+            Khasiat::PanenLebih => self.khasiat_masakan.1,
         };
-        sisa / LAMA_KHASIAT
+        (sisa / LAMA_KHASIAT).min(1.0)
+    }
+
+    /// Makan. Ditolak kalau energi dan khasiatnya masih ada, supaya tidak terbuang.
+    pub fn isi_perut(&mut self, energi: f32, khasiat: Khasiat, detik: f32) -> Result<(), &'static str> {
+        if self.energi >= self.energi_penuh() && self.khasiat(khasiat) > 0.5 {
+            return Err("Masih kenyang");
+        }
+        self.energi = (self.energi + energi).min(self.energi_penuh());
+        let [a, b, c, d] = self.sisa_khasiat();
+        let sisa = match khasiat {
+            Khasiat::CepatGigit => a,
+            Khasiat::CepatJalan => b,
+            Khasiat::IkanBesar => c,
+            Khasiat::PanenLebih => d,
+        };
+        *sisa = sisa.max(detik);
+        Ok(())
     }
 
     /// Harga seekor ikan di warung. Kalau terasnya sudah jadi, ikannya bisa dijemur dulu dan lebih mahal.
@@ -351,16 +400,7 @@ impl Dunia {
             Isi::Bahan(b) => self.tambah(b, 1),
             Isi::Ternak(n) if self.ternak[n] >= MUAT => return Err("Kandangnya sudah penuh"),
             Isi::Ternak(n) => self.ternak[n] += 1,
-            Isi::Makanan { energi, khasiat, .. } => {
-                if self.energi >= self.energi_penuh() && self.khasiat(khasiat) > 0.5 {
-                    return Err("Masih kenyang");
-                }
-                self.energi = (self.energi + energi).min(self.energi_penuh());
-                match khasiat {
-                    Khasiat::CepatGigit => self.khasiat.0 = LAMA_KHASIAT,
-                    Khasiat::CepatJalan => self.khasiat.1 = LAMA_KHASIAT,
-                }
-            }
+            Isi::Makanan { energi, khasiat, .. } => self.isi_perut(energi, khasiat, LAMA_KHASIAT)?,
         }
         self.uang -= d.harga;
         Ok(())
@@ -372,7 +412,7 @@ impl Dunia {
 
     /// Memajukan jam. Menghasilkan true kalau sudah tengah malam.
     pub fn maju(&mut self, dt: f32) -> bool {
-        self.khasiat = ((self.khasiat.0 - dt).max(0.0), (self.khasiat.1 - dt).max(0.0));
+        self.sisa_khasiat().into_iter().for_each(|s| *s = (*s - dt).max(0.0));
         self.menit = (self.menit + dt * (TENGAH_MALAM - BANGUN) / DETIK_SEHARI).min(TENGAH_MALAM);
         self.menit >= TENGAH_MALAM
     }
@@ -418,7 +458,7 @@ impl Dunia {
             let mulai = rand::gen_range(6.5, 20.0) * 60.0;
             self.hujan = (mulai, (mulai + rand::gen_range(2.5, 6.0) * 60.0).min(TENGAH_MALAM));
         }
-        self.khasiat = (0.0, 0.0);
+        self.sisa_khasiat().into_iter().for_each(|s| *s = 0.0);
         self.lubuk_dipancing = [0; 2];
         self.catat(Hal::Tidur);
         if self.rumah >= 1 {
@@ -488,7 +528,8 @@ impl Dunia {
             }
             Kerja::Panen => {
                 let (t, _) = self.petak[n].isi.take().expect("petak kosong dipanen");
-                let hasil = (TANAMAN[t].hasil, HASIL_PANEN);
+                let tambahan = (self.khasiat(Khasiat::PanenLebih) > 0.0) as u32;
+                let hasil = (TANAMAN[t].hasil, HASIL_PANEN + tambahan);
                 self.petak[n].basah = false;
                 self.tambah(hasil.0, hasil.1);
                 self.catat(Hal::Panen);
@@ -515,7 +556,7 @@ impl Dunia {
             self.hitung += 1;
         }
     }
-    fn lengkap(&self, butuh: &[(Barang, u32)]) -> bool {
+    pub fn lengkap(&self, butuh: &[(Barang, u32)]) -> bool {
         butuh.iter().all(|&(b, n)| self.punya(b) >= n)
     }
     pub fn serahkan(&mut self, butuh: &[(Barang, u32)]) {
@@ -816,7 +857,7 @@ mod tes {
             d.tidur(false);
             assert_ne!(d.pesanan().unwrap().warga, p.warga, "warganya bergiliran");
         }
-        assert_eq!(d.pesanan_diantar, 12);
+        assert_eq!(d.pesanan_diantar as usize, PESANAN.len());
     }
 
     #[test]

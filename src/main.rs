@@ -2,6 +2,7 @@ mod barang;
 mod bahasa;
 mod bareng;
 mod cerita;
+mod dapur;
 mod dunia;
 mod efek;
 mod gambar;

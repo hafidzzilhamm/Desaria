@@ -38,10 +38,11 @@ pub fn rangkai(pola: &str, isi: &[&dyn Display]) -> String {
 mod tes {
     use super::*;
 
-    const SUMBER: [&str; 9] = [
+    const SUMBER: [&str; 10] = [
         include_str!("barang.rs"),
         include_str!("bareng.rs"),
         include_str!("cerita.rs"),
+        include_str!("dapur.rs"),
         include_str!("dunia.rs"),
         include_str!("permainan.rs"),
         include_str!("rupa.rs"),

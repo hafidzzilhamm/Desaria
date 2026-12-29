@@ -4,7 +4,8 @@ use crate::bahasa::{alih, rangkai};
 use crate::bareng::{Bareng, SAPAAN};
 use crate::barang::{pilih_ikan, tulis_berat, Barang, Ikan};
 use crate::cerita::{self, Baris, Hadiah, Hal, Siapa, Tempat, Tugas, LANGKAH, PERMINTAAN};
-use crate::dunia::{Dunia, Kabar, Isi, Kerja, Khasiat, Minta, DAGANGAN, ENERGI_MANCING, HASIL_PANEN, TANAMAN};
+use crate::dapur::{Matang, Wajan, RESEP};
+use crate::dunia::{Dunia, Kabar, Isi, Kerja, Khasiat, Minta, DAGANGAN, ENERGI_MANCING, TANAMAN};
 use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
 use crate::hujan;
@@ -46,6 +47,8 @@ enum Layar {
     Warung { beli: bool, pasar: bool },
     Bicara { kata: Vec<(Siapa, String)>, ke: usize, umur: f32, lalu: Lalu },
     Rumah,
+    Dapur,
+    Masak(Wajan),
     Catatan,
     Peta,
     Setelan { dari_judul: bool, geser: Option<usize> }, // geser: baris suara yang sedang ditarik
@@ -203,7 +206,7 @@ impl Permainan {
         // Bunyi klik untuk tombol yang membuka atau menutup papan
         let sebelum = std::mem::discriminant(&self.layar);
         self.maju_layar(dt);
-        let papan = |l: &Layar| matches!(l, Layar::Bakul | Layar::Album | Layar::Warung { .. } | Layar::Rumah | Layar::Catatan | Layar::Peta | Layar::Setelan { .. } | Layar::BuatTokoh { .. });
+        let papan = |l: &Layar| matches!(l, Layar::Bakul | Layar::Album | Layar::Warung { .. } | Layar::Rumah | Layar::Dapur | Layar::Catatan | Layar::Peta | Layar::Setelan { .. } | Layar::BuatTokoh { .. });
         if std::mem::discriminant(&self.layar) != sebelum && (papan(&self.layar) || matches!(self.layar, Layar::Main | Layar::Judul { .. })) {
             Bunyi::Klik.main();
         }
@@ -317,6 +320,8 @@ impl Permainan {
             Layar::Judul { .. } => self.maju_judul(),
             Layar::BuatTokoh { .. } => self.maju_buat_tokoh(),
             Layar::Rumah => self.maju_rumah(),
+            Layar::Dapur => self.maju_dapur(),
+            Layar::Masak(_) => self.maju_masak(dt),
             Layar::Setelan { .. } => self.maju_setelan(),
             Layar::Main => self.maju_main(dt),
             Layar::Warung { .. } => self.maju_warung(),
@@ -390,7 +395,12 @@ impl Permainan {
                 }
             }
             Layar::Bakul => {
-                if self.kontrol.ketuk(tampilan::tata_bakul(&self.dunia).2) || is_key_pressed(KeyCode::I) {
+                let isi = tampilan::isi_bakul(&self.dunia);
+                let k = tampilan::tata_bakul(isi.len());
+                let ditekan = isi.into_iter().zip(&k.sel).find(|(b, r)| b.resep().is_some() && self.kontrol.ketuk(**r));
+                if let Some((b, _)) = ditekan {
+                    self.makan(b);
+                } else if self.kontrol.ketuk(k.album) || is_key_pressed(KeyCode::I) {
                     self.layar = Layar::Album;
                 } else if self.kontrol.tekan() || is_key_pressed(KeyCode::B) || is_key_pressed(KeyCode::Escape) {
                     self.layar = Layar::Main;
@@ -552,7 +562,7 @@ impl Permainan {
                 if hasil.is_ok() { Bunyi::Koin } else { Bunyi::Meleset }.main();
                 let pesan = match (hasil, &DAGANGAN[n].isi) {
                     (Err(e), _) => alih(e).to_string(),
-                    (_, Isi::Makanan { nama, efek, .. }) => rangkai("{1}: {2} selama semenit", &[&alih(nama), &alih(efek)]),
+                    (_, Isi::Makanan { nama, khasiat, .. }) => rangkai("{1}: {2} selama semenit", &[&alih(nama), &khasiat.efek()]),
                     (_, Isi::Ternak(_)) => {
                         self.kampung.kawanan.bersuara(0.8);
                         alih("Sudah diantar ke kandang di samping kebun").to_string()
@@ -591,8 +601,10 @@ impl Permainan {
         if c.ketuk(baris[0]) || c.tombol_aksi() {
             self.mulai_tidur(false);
         } else if c.ketuk(baris[1]) {
-            self.layar = Layar::BuatTokoh { ganti: true };
+            self.layar = Layar::Dapur;
         } else if c.ketuk(baris[2]) {
+            self.layar = Layar::BuatTokoh { ganti: true };
+        } else if c.ketuk(baris[3]) {
             let pesan = match self.dunia.perbaiki() {
                 Ok(p) => {
                     self.atur_bangunan();
@@ -609,6 +621,58 @@ impl Permainan {
         } else if c.ketuk(tutup) || is_key_pressed(KeyCode::Escape) {
             self.layar = Layar::Main;
         }
+    }
+
+    fn maju_dapur(&mut self) {
+        let k = tampilan::tata_dapur();
+        let c = &mut self.kontrol;
+        if let Some(n) = k.baris.iter().position(|&r| c.ketuk(r)) {
+            if self.dunia.bisa_masak(&RESEP[n]) {
+                Bunyi::Goreng.main();
+                self.layar = Layar::Masak(Wajan::baru(n, rand::gen_range(0.0, 1.0)));
+            } else {
+                Bunyi::Meleset.nada(1.0, 0.6);
+                self.pesan = Some((alih("Bahannya belum lengkap").to_string(), 0.0));
+            }
+        } else if c.ketuk(k.tutup) || is_key_pressed(KeyCode::Escape) {
+            self.layar = Layar::Rumah;
+        }
+    }
+
+    fn maju_masak(&mut self, dt: f32) {
+        let tekan = self.kontrol.tekan();
+        let Layar::Masak(w) = &mut self.layar else { return };
+        let r = &RESEP[w.resep];
+        let sebelum = w.umur;
+        if let Some(matang) = w.maju(dt, tekan) {
+            self.dunia.masak(r, matang);
+            match matang {
+                Matang::Pas => Bunyi::Dapat.main(),
+                _ => Bunyi::Lepas.main(),
+            }
+            self.simpan();
+        } else if w.hasil.is_some() {
+            if tekan && w.umur > 0.6 {
+                self.layar = Layar::Dapur;
+            }
+        } else if (sebelum / 1.2) as u32 != (w.umur / 1.2) as u32 {
+            Bunyi::Goreng.nada(1.0 + w.jarum * 0.25, 0.9);
+        }
+    }
+
+    /// Menyantap masakan dari bakul.
+    fn makan(&mut self, b: Barang) {
+        self.pesan = Some((match self.dunia.makan(b) {
+            Ok(r) => {
+                Bunyi::Panen.nada(0.8, 0.8);
+                self.simpan();
+                rangkai("{1}: {2} selama {3} menit", &[&b.nama(), &r.khasiat.efek(), &r.menit])
+            }
+            Err(e) => {
+                Bunyi::Meleset.nada(1.0, 0.6);
+                alih(e).to_string()
+            }
+        }, 0.0));
     }
 
     fn mulai_adegan(&mut self, baris: &[Baris], lalu: Lalu) {
@@ -1160,9 +1224,9 @@ impl Permainan {
                     Kerja::Panen => {
                         Bunyi::Panen.main();
                         self.efek.percik(titik - vec2(0.0, 12.0), 8, tampilan::DAUN);
-                        if let Some((b, _)) = hasil {
+                        if let Some((b, n)) = hasil {
                             self.efek.melayang(b.gambar(), titik - vec2(0.0, 28.0));
-                            self.pesan = Some((rangkai("Dapat {1} {2}", &[&HASIL_PANEN, &b.nama().to_lowercase()]), 0.0));
+                            self.pesan = Some((rangkai("Dapat {1} {2}", &[&n, &b.nama().to_lowercase()]), 0.0));
                         }
                     }
                 }
@@ -1237,8 +1301,9 @@ impl Permainan {
                 Bunyi::Dapat.nada(if ikan.barang.hanyut() { 0.7 } else { 1.0 }, 1.0);
                 self.efek.percik(air, 16, BUIH);
                 let (kecil, besar) = ikan.panjang;
+                let kenyang = if self.dunia.khasiat(Khasiat::IkanBesar) > 0.0 { 0.4 } else { 1.0 };
                 // Makin banyak ketukan yang pas, makin besar kemungkinan ikannya besar
-                let panjang = kecil + (besar - kecil) * rand::gen_range(0.0f32, 1.0).powf(2.5 - 1.8 * mutu);
+                let panjang = kecil + (besar - kecil) * rand::gen_range(0.0f32, 1.0).powf((2.5 - 1.8 * mutu) * kenyang);
                 let biasa = if mutu > 0.99 { "semua ketukan pas" } else { "" };
                 let catatan = self.dunia.catat_ikan(ikan.barang, panjang).unwrap_or(biasa);
                 self.catat_lomba(ikan, panjang);
@@ -1393,7 +1458,7 @@ impl Permainan {
             _ => {}
         }
         self.gambar_papan(sentuh);
-        let tertutup = matches!(self.layar, Layar::Album | Layar::Catatan | Layar::Rumah | Layar::Peta | Layar::Setelan { .. });
+        let tertutup = matches!(self.layar, Layar::Album | Layar::Catatan | Layar::Rumah | Layar::Masak(_) | Layar::Peta | Layar::Setelan { .. });
         if let Some((teks, umur)) = self.pesan.as_ref().filter(|_| !tertutup) {
             self.ui.pesan(teks, *umur, matches!(self.layar, Layar::Main | Layar::Bicara { .. }));
         }
@@ -1417,6 +1482,8 @@ impl Permainan {
             Layar::Album => self.ui.album(&self.dunia),
             Layar::Warung { beli, pasar } => self.ui.warung(&self.dunia, *beli, *pasar, &self.atlas),
             Layar::Rumah => self.ui.rumah(&self.dunia, &self.atlas),
+            Layar::Dapur => self.ui.dapur(&self.dunia, &self.atlas),
+            Layar::Masak(w) => self.ui.masak(w, &self.atlas),
             Layar::Catatan => self.ui.catatan(&self.dunia, &self.atlas),
             Layar::Peta => self.ui.peta_besar(&self.tanda_peta(), self.dunia.lubuk().map(|l| l.1)),
             Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.ada_setelan, &self.bareng, &self.atlas),
@@ -1657,12 +1724,17 @@ pub mod uji {
                 BULATAN.set([q.x, q.y, b.saat - t.umur]);
             }
         }
+        if let Layar::Masak(w) = &p.layar {
+            BULATAN.set([w.hijau, w.jarum, w.umur]);
+        }
         KINI.set(p.dunia.langkah);
         UANG.set(p.dunia.uang);
         KEADAAN.set(match &p.layar {
             Layar::Judul { .. } => 0,
             Layar::BuatTokoh { .. } => 5,
             Layar::Rumah => 8,
+            Layar::Dapur => 26,
+            Layar::Masak(_) => 27,
             Layar::Catatan => 9,
             Layar::Peta => 22,
             Layar::Setelan { .. } => 23,

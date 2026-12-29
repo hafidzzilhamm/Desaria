@@ -469,7 +469,7 @@ impl Pesanan {
 
 pub const BAB_PESANAN: usize = 2; // bab pertama yang ada pesanannya
 /// Warganya berurutan supaya bergiliran.
-pub static PESANAN: [Pesanan; 12] = [
+pub static PESANAN: [Pesanan; 16] = [
     pesanan(IMAH, Cabai, 5, "Cabai Acil habis lagi. Lima saja, sambalnya sudah ditunggu orang.", "Pedasnya pas. Besok-besok jangan kaget kalau Acil minta lagi."),
     pesanan(USUP, Seluang, 4, "Kai handak menggoreng seluang. Empat ekor, yang kecil saja, biar renyah.", "Nah, ini. Nanti tulangnya pun habis."),
     pesanan(GALUH, Jagung, 4, "Ada yang pesan jagung di pasar, aku kehabisan. Empat saja.", "Pas empat. Ikam lebih tepat waktu daripada jukungku."),
@@ -482,6 +482,10 @@ pub static PESANAN: [Pesanan; 12] = [
     pesanan(USUP, Cabai, 3, "Sambal Kai habis. Cabai tiga, asal jangan yang manis.", "Kai cium dulu. Hachi! Nah, yang ini benar."),
     pesanan(GALUH, Terong, 4, "Terong empat. Ibu-ibu di pasar menanyakan dari kemarin.", "Lihat saja, sebentar lagi habis. Tarima kasih, {nama}."),
     pesanan(DARMAN, Sapat, 3, "Sapat tiga ekor. Istriku yang minta, jadi jangan sampai lupa.", "Bagus. Istriku titip salam."),
+    pesanan(IMAH, TelurDadar, 2, "Ada tamu jauh di warung, minta telur dadar dua piring. Kompor Acil lagi penuh.", "Harum. Tamunya sudah menunggu dari tadi, nah."),
+    pesanan(USUP, PapuyuBaubar, 1, "Papuyu baubar sepiring, yang ada cabainya. Kai sudah malas menyalakan api.", "Nah, ini baru makan. Abahmu dulu bakarannya sama persis."),
+    pesanan(GALUH, TelurAsin, 2, "Telur asin dua piring, bekalku mendayung ke pasar besok subuh.", "Kuningnya sampai jingga begini. Itikmu pasti makannya banyak."),
+    pesanan(DARMAN, GanganHaruan, 1, "Gangan haruan semangkuk. Istriku bilang masakanmu enak. Aku mau membuktikan.", "Benar kata istriku. Jangan bilang ke orangnya aku mengaku."),
 ];
 
 #[cfg(test)]

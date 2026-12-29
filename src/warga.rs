@@ -82,6 +82,7 @@ pub fn semua() -> Vec<Warga> {
             [(2, WHITE), (4, c(0x93AD58)), (17, c(0x5A4A44))],
             const {
                 &[
+                o(0, 6, "Dapur abahmu masih bisa dipakai, kan? Bahannya kebun, sungai, sama kandang. Apinya jangan ditinggal."),
                 o(0, 6, "Baung itu keluarnya malam. Siang hari paling-paling dapat seluang."),
                 o(0, 6, "Makin kuat iwaknya, makin rapat iramanya. Dengarkan petikan senarnya, jangan cuma dilihat."),
                 o(1, 6, "Patin besar pernah menarik Kai sampai tercebur. Umur enam puluh, malu sekali."),

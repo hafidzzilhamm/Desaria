@@ -25,6 +25,7 @@ pub enum Bunyi {
     Sapa,
     Ayam,
     Itik,
+    Goreng,
 }
 
 impl Bunyi {
@@ -51,6 +52,7 @@ impl Bunyi {
             Bunyi::Sapa => "sapa",
             Bunyi::Ayam => "ayam",
             Bunyi::Itik => "itik",
+            Bunyi::Goreng => "goreng",
         }
     }
 
@@ -79,7 +81,7 @@ mod tes {
         use Bunyi::*;
         for b in [
             Langkah, Papan, Klik, Huruf, Lempar, Colek, Gigit, Petik, Meleset, Dapat, Lepas, Tanam, Siram, Panen, Koin,
-            Palu, Gong, Tidur, Sapa, Ayam, Itik,
+            Palu, Gong, Tidur, Sapa, Ayam, Itik, Goreng,
         ] {
             let berkas = format!("web/suara/{}.wav", b.berkas());
             assert!(std::path::Path::new(&berkas).exists(), "{berkas} belum ada, jalankan seni/suara.py");

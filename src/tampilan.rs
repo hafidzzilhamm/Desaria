@@ -5,7 +5,8 @@ use crate::bareng::{Bareng, SAPAAN};
 use crate::barang::{singkat_berat, tulis_berat, Barang, Ikan, IKAN, SEMUA};
 use crate::cerita::{BAB, BAB_PESANAN, LANGKAH, PERMINTAAN};
 use crate::lomba::{aku_menang, Peserta, HADIAH};
-use crate::dunia::{Dunia, Isi, Kabar, Minta, DAGANGAN, PASAR_BUKA, PERBAIKAN, TANAMAN};
+use crate::dapur::{Matang, Wajan, LEBAR_PAS, RESEP};
+use crate::dunia::{Khasiat, Dunia, Isi, Kabar, Minta, DAGANGAN, PASAR_BUKA, PERBAIKAN, TANAMAN};
 use crate::efek::lenting;
 use crate::gambar::{tekstur, Atlas};
 use crate::mancing::{Nilai, Tarikan, WAKTU_GIGIT};
@@ -182,27 +183,66 @@ fn papan_tujuan(baris: usize) -> Rect {
     Rect::new(TEPI, TEPI + 98.0 * s, 222.0 * s, (30.0 + baris as f32 * 17.0) * s)
 }
 
-fn isi_bakul(d: &Dunia) -> Vec<Barang> {
+pub fn isi_bakul(d: &Dunia) -> Vec<Barang> {
     SEMUA.into_iter().filter(|&b| d.punya(b) > 0).collect()
 }
-/// Papan bakul, jumlah kolomnya, lalu tombol album.
-pub fn tata_bakul(d: &Dunia) -> (Rect, usize, Rect) {
-    let (l, t, s) = (screen_width(), screen_height(), skala());
-    let n = isi_bakul(d).len();
-    let sel = SEL_BAKUL * s;
-    let kolom = (((l - 40.0) / sel.x) as usize).clamp(1, if t < 620.0 { 7 } else { 4 }).min(n.max(3));
-    let ukuran = vec2(kolom as f32 * sel.x + 16.0, n.div_ceil(kolom).max(1) as f32 * sel.y + 54.0 * s);
-    let k = Rect::new((l - ukuran.x) / 2.0, ((t - ukuran.y) / 2.0).max(10.0), ukuran.x, ukuran.y);
-    (k, kolom, Rect::new(k.right() - 136.0 * s, k.y + 9.0 * s, 124.0 * s, 30.0 * s))
+
+pub struct TataBakul {
+    s: f32,
+    panel: Rect,
+    pub sel: Vec<Rect>,
+    pub album: Rect,
 }
 
-/// Tiga pilihan di panel rumah, lalu tombol tutup.
-pub fn tata_rumah() -> (Rect, [Rect; 3], Rect) {
-    let s = skala().min((screen_height() - 24.0) / 272.0);
+/// Papan bakul untuk `n` macam barang. Kalau isinya banyak semuanya dikecilkan sampai muat.
+pub fn tata_bakul(n: usize) -> TataBakul {
+    let (l, t) = (screen_width(), screen_height());
+    let mut s = skala();
+    loop {
+        let sel = SEL_BAKUL * s;
+        let kolom = (((l - 40.0) / sel.x) as usize).clamp(1, if t < 620.0 { 7 } else { 4 }).min(n.max(3));
+        let ukuran = vec2(kolom as f32 * sel.x + 16.0, n.div_ceil(kolom).max(1) as f32 * sel.y + 54.0 * s);
+        if ukuran.y > t - 20.0 && s > 0.4 {
+            s *= 0.95;
+            continue;
+        }
+        let k = Rect::new((l - ukuran.x) / 2.0, (t - ukuran.y) / 2.0, ukuran.x, ukuran.y);
+        let letak = |i: usize| vec2(k.x + 8.0 + (i % kolom) as f32 * sel.x, k.y + 44.0 * s + (i / kolom) as f32 * sel.y);
+        return TataBakul {
+            s,
+            panel: k,
+            sel: (0..n).map(|i| Rect::new(letak(i).x, letak(i).y, sel.x, sel.y)).collect(),
+            album: Rect::new(k.right() - 136.0 * s, k.y + 9.0 * s, 124.0 * s, 30.0 * s),
+        };
+    }
+}
+
+/// Empat pilihan di panel rumah, lalu tombol tutup.
+pub fn tata_rumah() -> (Rect, [Rect; 4], Rect) {
+    let s = skala().min((screen_height() - 24.0) / 337.0);
     let l = (350.0 * s).min(screen_width() - 28.0);
-    let k = Rect::new((screen_width() - l) / 2.0, (screen_height() - 264.0 * s) / 2.0, l, 264.0 * s);
+    let k = Rect::new((screen_width() - l) / 2.0, (screen_height() - 329.0 * s) / 2.0, l, 329.0 * s);
     let baris = |n: usize| Rect::new(k.x + 16.0 * s, k.y + (60.0 + n as f32 * 65.0) * s, l - 32.0 * s, 54.0 * s);
-    (k, [baris(0), baris(1), baris(2)], Rect::new(k.right() - 50.0 * s, k.y + 12.0 * s, 34.0 * s, 34.0 * s))
+    (k, std::array::from_fn(baris), Rect::new(k.right() - 50.0 * s, k.y + 12.0 * s, 34.0 * s, 34.0 * s))
+}
+
+pub struct TataDapur {
+    s: f32,
+    panel: Rect,
+    pub baris: Vec<Rect>,
+    pub tutup: Rect,
+}
+
+/// Daftar resep: satu kolom di layar tegak, dua kolom di layar lebar.
+pub fn tata_dapur() -> TataDapur {
+    let (l, t) = (screen_width(), screen_height());
+    let kolom = if l > t { 2 } else { 1 };
+    let perkolom = RESEP.len().div_ceil(kolom);
+    let penuh = vec2(kolom as f32 * 344.0 + 24.0, perkolom as f32 * 84.0 + 70.0);
+    let s = skala().min((l - 20.0) / penuh.x).min((t - 20.0) / penuh.y);
+    let k = Rect::new((l - penuh.x * s) / 2.0, (t - penuh.y * s) / 2.0, penuh.x * s, penuh.y * s);
+    let baris = |i: usize| Rect::new(k.x + (16.0 + (i / perkolom) as f32 * 344.0) * s, k.y + (60.0 + (i % perkolom) as f32 * 84.0) * s, 336.0 * s, 74.0 * s);
+    TataDapur { s, panel: k, baris: (0..RESEP.len()).map(baris).collect(), tutup: Rect::new(k.right() - 50.0 * s, k.y + 12.0 * s, 34.0 * s, 34.0 * s) }
 }
 
 /// Skala lukisan dan letak sudut kiri atasnya. `fokus`: tinggi bagian lukisan yang harus kelihatan.
@@ -614,8 +654,8 @@ impl Tampilan {
             }
             let mut y = bawah - 66.0 * s;
             for b in &DAGANGAN {
-                if let Isi::Makanan { nama, energi, efek, .. } = b.isi {
-                    let teks = rangkai("{1}: energi +{2}, {3} semenit", &[&alih(nama), &energi, &alih(efek)]);
+                if let Isi::Makanan { nama, energi, khasiat, .. } = b.isi {
+                    let teks = rangkai("{1}: energi +{2}, {3} semenit", &[&alih(nama), &energi, &khasiat.efek()]);
                     self.tulis(&teks, k.panel.x + 18.0 * s, y, self.pas(&teks, 12.0 * s, k.panel.w - 36.0 * s), 0.0, ULIN);
                     y += 20.0 * s;
                 }
@@ -843,6 +883,7 @@ impl Tampilan {
         };
         let isi = [
             ("bantal", alih("Tidur").to_string(), rangkai("Ganti hari, energi penuh lagi jadi {1}", &[&d.energi_penuh()])),
+            ("masak", alih("Masak").to_string(), alih("Bahannya dari kebun, sungai, dan kandang").to_string()),
             ("baju", alih("Ganti baju").to_string(), alih("Rambut dan baju bisa diganti kapan saja").to_string()),
             ("palu", judul, ket),
         ];
@@ -1002,13 +1043,12 @@ impl Tampilan {
 
         let (peta, l) = (minimap(), 44.0 * s);
         let mut y = peta.bottom() + 12.0;
-        for b in &DAGANGAN {
-            let Isi::Makanan { gambar, khasiat, .. } = b.isi else { continue };
+        for khasiat in Khasiat::SEMUA {
             let sisa = d.khasiat(khasiat);
             if sisa > 0.0 {
                 let kotak = Rect::new(peta.right() - l, y, l, 48.0 * s);
                 self.papan(kotak, 1.0);
-                atlas.gambar(gambar, vec2(kotak.center().x, kotak.y + 19.0 * s), 0.72 * s, WHITE);
+                atlas.gambar(khasiat.gambar(), vec2(kotak.center().x, kotak.y + 19.0 * s), 0.72 * s, WHITE);
                 self.batang(Rect::new(kotak.x + 7.0 * s, kotak.y + 37.0 * s, 30.0 * s, 6.0 * s), sisa, KUNYIT);
                 y += kotak.h + 10.0;
             }
@@ -1227,24 +1267,131 @@ impl Tampilan {
     }
 
     pub fn bakul(&self, d: &Dunia, atlas: &Atlas, sentuh: bool) {
-        let s = skala();
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
-        let (k, kolom, album) = tata_bakul(d);
-        let sel = SEL_BAKUL * s;
-        self.papan(k, 1.0);
-        self.tombol(album, alih("Album ikan"), 15.0 * s, true);
-        self.tuts("I", album, sentuh);
-        self.tulis(alih("Isi bakul"), k.x + 18.0, k.y + 24.0 * s, 20.0 * s, 0.0, ULIN);
-        for (i, b) in isi_bakul(d).into_iter().enumerate() {
-            let p = vec2(k.x + 8.0 + (i % kolom) as f32 * sel.x, k.y + 44.0 * s + (i / kolom) as f32 * sel.y);
-            let tengah = p + vec2(sel.x / 2.0, sel.y * 0.36);
+        let isi = isi_bakul(d);
+        let k = tata_bakul(isi.len());
+        let s = k.s;
+        self.papan(k.panel, 1.0);
+        self.tombol(k.album, alih("Album ikan"), 15.0 * s, true);
+        self.tuts("I", k.album, sentuh);
+        self.tulis(alih("Isi bakul"), k.panel.x + 18.0, k.panel.y + 24.0 * s, 20.0 * s, 0.0, ULIN);
+        for (b, r) in isi.into_iter().zip(k.sel) {
+            let tengah = r.point() + vec2(r.w / 2.0, r.h * 0.36);
+            if b.resep().is_some() {
+                // Masakan bisa diketuk untuk dimakan
+                self.tombol(Rect::new(r.x + 3.0, r.y - 2.0 * s, r.w - 6.0, r.h - 4.0 * s), "", 1.0, false);
+                self.tulis(alih("Makan"), r.x + 9.0 * s, r.y + 9.0 * s, 11.0 * s, 0.0, BATA);
+            }
             atlas.gambar(b.gambar(), tengah, 1.15 * s, WHITE);
             let nama = match d.berat(b).iter().sum::<u32>() {
                 0 => b.nama().to_string(),
                 gram => format!("{} {}", b.nama(), singkat_berat(gram)),
             };
-            self.tulis(&nama, tengah.x, p.y + sel.y * 0.76, 12.0 * s, 0.5, ULIN);
-            self.tulis(&d.punya(b).to_string(), p.x + sel.x - 12.0, p.y + sel.y * 0.55, 17.0 * s, 1.0, BATA);
+            self.tulis(&nama, tengah.x, r.y + r.h * 0.76, 12.0 * s, 0.5, ULIN);
+            self.tulis(&d.punya(b).to_string(), r.right() - 12.0, r.y + r.h * 0.55, 17.0 * s, 1.0, BATA);
+        }
+    }
+
+    /// Daftar resep. Yang bahannya belum lengkap diredupkan.
+    pub fn dapur(&self, d: &Dunia, atlas: &Atlas) {
+        let k = tata_dapur();
+        let s = k.s;
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), alfa(ULIN, 0.45));
+        self.papan(k.panel, 1.0);
+        self.tulis(alih("Dapur Abah"), k.panel.x + 18.0 * s, k.tutup.center().y, 20.0 * s, 0.0, ULIN);
+        self.tombol(k.tutup, "X", 17.0 * s, false);
+        for (r, b) in RESEP.iter().zip(k.baris) {
+            let bisa = d.bisa_masak(r);
+            let a = if bisa { 1.0 } else { 0.5 };
+            self.tombol(b, "", 1.0, bisa);
+            atlas.gambar(r.hasil.gambar(), vec2(b.x + 34.0 * s, b.center().y - 1.0 * s), 1.2 * s, Color::new(1.0, 1.0, 1.0, a));
+            let x = b.x + 68.0 * s;
+            self.tulis(r.hasil.nama(), x, b.y + 15.0 * s, 16.0 * s, 0.0, ULIN);
+            if d.punya(r.hasil) > 0 {
+                self.tulis(&format!("x{}", d.punya(r.hasil)), b.right() - 10.0 * s, b.y + 15.0 * s, 13.0 * s, 1.0, ULIN);
+            }
+            let mut geser = x;
+            for &(bahan, perlu) in r.bahan {
+                let ada = d.punya(bahan).min(99);
+                let teks = format!("{ada}/{perlu} {}", bahan.nama().to_lowercase());
+                atlas.gambar(bahan.gambar(), vec2(geser + 11.0 * s, b.y + 36.0 * s), 0.52 * s, WHITE);
+                self.tulis(&teks, geser + 26.0 * s, b.y + 36.0 * s, 12.0 * s, 0.0, if ada >= perlu { ULIN } else { BATA });
+                geser += self.lebar(&teks, 12.0 * s) + 38.0 * s;
+            }
+            let ket = rangkai("Energi +{1}, {2} {3} menit", &[&r.energi, &r.khasiat.efek(), &r.menit]);
+            self.tulis(&ket, x, b.y + 56.0 * s, self.pas(&ket, 11.5 * s, b.right() - x - 8.0 * s), 0.0, ULIN);
+        }
+    }
+
+    /// Wajan di atas api. Jarumnya berjalan dari mentah, matang, sampai gosong.
+    pub fn masak(&self, w: &Wajan, atlas: &Atlas) {
+        let (l, t) = (screen_width(), screen_height());
+        let s = (skala() * 1.15).min((t - 24.0) / 350.0).min((l - 24.0) / 330.0);
+        let k = Rect::new(l / 2.0 - 160.0 * s, t / 2.0 - 165.0 * s, 320.0 * s, 330.0 * s);
+        let (r, waktu, tengah) = (&RESEP[w.resep], get_time() as f32, l / 2.0);
+        draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.45));
+        self.papan(k, 1.0);
+        self.tulis(r.hasil.nama(), tengah, k.y + 26.0 * s, 22.0 * s, 0.5, ULIN);
+
+        let wajan = vec2(tengah, k.y + 128.0 * s);
+        let z = 1.55 * s;
+        atlas.gambar("tungku", wajan, z, WHITE);
+        if w.hasil.is_none() {
+            for i in 0..5 {
+                let kedip = (waktu * (7.0 + i as f32) + i as f32 * 1.7).sin();
+                let (x, tinggi) = (wajan.x + (i as f32 - 2.0) * 7.0 * z, (17.0 + 6.0 * kedip) * z);
+                let bawah = wajan.y + 53.0 * z;
+                draw_triangle(vec2(x - 6.0 * z, bawah), vec2(x + 6.0 * z, bawah), vec2(x + kedip * 2.0 * z, bawah - tinggi), BATA);
+                draw_triangle(vec2(x - 3.4 * z, bawah), vec2(x + 3.4 * z, bawah), vec2(x + kedip * z, bawah - tinggi * 0.6), KUNYIT);
+            }
+        }
+        // Bahannya mental-mental di wajan, makin matang makin cokelat
+        let bahan: Vec<Barang> = r.bahan.iter().flat_map(|&(b, n)| std::iter::repeat_n(b, n as usize)).collect();
+        let matang = 1.0 - w.jarum * 0.45;
+        let warna = Color::new(matang, matang * (1.0 - w.jarum * 0.12), matang * (1.0 - w.jarum * 0.3), 1.0);
+        if w.hasil.is_none() {
+            for (i, b) in bahan.iter().enumerate() {
+                let sisi = i as f32 - (bahan.len() - 1) as f32 / 2.0;
+                let loncat = (waktu * 9.0 + i as f32 * 2.1).sin().max(0.0) * 4.0;
+                let p = wajan + vec2(sisi * 17.0, (i % 2) as f32 * 5.0 - 5.0 - loncat) * z;
+                atlas.gambar(b.gambar(), p, 0.62 * z, warna);
+            }
+        }
+        // Uap makin tebal, dan menghitam kalau kelewatan
+        let lewat = w.jarum > w.hijau + LEBAR_PAS;
+        for i in 0..6 {
+            let umur = (waktu * 0.55 + i as f32 / 6.0).fract();
+            let p = wajan + vec2((i as f32 - 2.5) * 11.0 + (umur * 5.0 + i as f32).sin() * 4.0, -12.0 - umur * 44.0) * z;
+            let asap = if lewat { Color::new(0.25, 0.2, 0.18, 0.5) } else { Color::new(0.72, 0.77, 0.74, 0.8) };
+            draw_circle(p.x, p.y, (2.5 + umur * 6.0) * z, alfa(asap, asap.a * (1.0 - umur) * w.jarum.max(0.25)));
+        }
+
+        let Some(hasil) = w.hasil else {
+            let b = Rect::new(k.x + 28.0 * s, k.bottom() - 74.0 * s, k.w - 56.0 * s, 20.0 * s);
+            let bagian = |dari: f32, sampai: f32, warna: Color| draw_rectangle(b.x + b.w * dari, b.y, b.w * (sampai - dari), b.h, warna);
+            bagian(0.0, w.hijau, Color::from_hex(0xE4D1A5));
+            bagian(w.hijau, w.hijau + LEBAR_PAS, HIJAU);
+            bagian(w.hijau + LEBAR_PAS, 1.0, BATA);
+            draw_rectangle_lines(b.x, b.y, b.w, b.h, 3.0 * s, ULIN);
+            let x = b.x + b.w * w.jarum;
+            draw_rectangle(x - 3.5 * s, b.y - 7.0 * s, 7.0 * s, b.h + 14.0 * s, ULIN);
+            draw_rectangle(x - 1.5 * s, b.y - 5.0 * s, 3.0 * s, b.h + 10.0 * s, BERAS);
+            return self.tulis(alih("Ketuk waktu jarumnya di bagian hijau"), tengah, k.bottom() - 26.0 * s, 14.0 * s, 0.5, ULIN);
+        };
+        let besar = lenting(w.umur / 0.35);
+        for n in 0..hasil.piring() {
+            let geser = if hasil.piring() == 2 { n as f32 * 60.0 - 30.0 } else { 0.0 };
+            atlas.gambar(r.hasil.gambar(), wajan + vec2(geser, -4.0) * z, 1.25 * z * besar, WHITE);
+        }
+        let (judul, ket) = match hasil {
+            Matang::Pas => ("Matangnya pas!", "Jadi dua piring"),
+            Matang::Mentah => ("Terlalu cepat diangkat", "Sebagian masih mentah, jadi satu piring"),
+            Matang::Gosong => ("Sedikit gosong", "Yang bisa dimakan cuma satu piring"),
+        };
+        self.tulis(alih(judul), tengah, k.bottom() - 74.0 * s, 19.0 * s, 0.5, if hasil == Matang::Pas { DAUN } else { BATA });
+        self.tulis(alih(ket), tengah, k.bottom() - 50.0 * s, 13.0 * s, 0.5, ULIN);
+        if w.umur > 0.6 {
+            self.tulis(alih("Makan atau jual dari bakul. Ketuk untuk lanjut"), tengah, k.bottom() - 24.0 * s, 11.5 * s, 0.5, BATA);
         }
     }
 

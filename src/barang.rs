@@ -24,13 +24,20 @@ pub enum Barang {
     TelurAyam,
     TelurItik,
     Dedak,
+    JagungBakar,
+    SeluangGoreng,
+    TelurDadar,
+    TelurAsin,
+    PapuyuBaubar,
+    GanganHaruan,
 }
 use crate::bahasa::{self, alih, rangkai};
 use Barang::*;
 
-pub const SEMUA: [Barang; 21] = [
+pub const SEMUA: [Barang; 27] = [
     Seluang, Sapat, Papuyu, Haruan, Baung, Patin, Sandal, Cabai, Terong, Jagung, BibitCabai,
     BibitTerong, BibitJagung, Kain, Plastik, Botol, Sampah, Tapah, TelurAyam, TelurItik, Dedak,
+    JagungBakar, SeluangGoreng, TelurDadar, TelurAsin, PapuyuBaubar, GanganHaruan,
 ];
 
 impl Barang {
@@ -57,6 +64,12 @@ impl Barang {
             TelurAyam => "Telur ayam",
             TelurItik => "Telur itik",
             Dedak => "Dedak",
+            JagungBakar => "Jagung bakar",
+            SeluangGoreng => "Seluang goreng",
+            TelurDadar => "Telur dadar",
+            TelurAsin => "Telur asin",
+            PapuyuBaubar => "Papuyu baubar",
+            GanganHaruan => "Gangan haruan",
         })
     }
 
@@ -84,6 +97,12 @@ impl Barang {
             TelurAyam => 2_500,
             TelurItik => 3_500,
             Dedak => 1_000,
+            JagungBakar => 7_000,
+            SeluangGoreng => 6_000,
+            TelurDadar => 5_500,
+            TelurAsin => 8_000,
+            PapuyuBaubar => 12_500,
+            GanganHaruan => 18_500,
         }
     }
 
@@ -126,6 +145,12 @@ impl Barang {
             TelurAyam => "telurAyam",
             TelurItik => "telurItik",
             Dedak => "dedak",
+            JagungBakar => "jagungBakar",
+            SeluangGoreng => "seluangGoreng",
+            TelurDadar => "telurDadar",
+            TelurAsin => "telurAsin",
+            PapuyuBaubar => "papuyuBaubar",
+            GanganHaruan => "ganganHaruan",
         }
     }
 }
