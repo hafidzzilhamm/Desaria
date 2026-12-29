@@ -20,12 +20,13 @@ pub enum Barang {
     Plastik,
     Botol,
     Sampah,
+    Tapah,
 }
 use Barang::*;
 
-pub const SEMUA: [Barang; 17] = [
+pub const SEMUA: [Barang; 18] = [
     Seluang, Sapat, Papuyu, Haruan, Baung, Patin, Sandal, Cabai, Terong, Jagung, BibitCabai,
-    BibitTerong, BibitJagung, Kain, Plastik, Botol, Sampah,
+    BibitTerong, BibitJagung, Kain, Plastik, Botol, Sampah, Tapah,
 ];
 
 impl Barang {
@@ -48,6 +49,7 @@ impl Barang {
             Plastik => "Plastik bekas",
             Botol => "Botol bekas",
             Sampah => "Sampah",
+            Tapah => "Tapah",
         }
     }
 
@@ -71,6 +73,7 @@ impl Barang {
             Plastik => 300,
             Botol => 1_000,
             Sampah => 200,
+            Tapah => 60_000,
         }
     }
 
@@ -108,6 +111,7 @@ impl Barang {
             Plastik => "plastik",
             Botol => "botol",
             Sampah => "sampah",
+            Tapah => "tapah",
         }
     }
 }
@@ -131,9 +135,9 @@ const fn hanyut(barang: Barang, panjang: f32, peluang: f32) -> Ikan {
 
 /// Panjang dan beratnya mengikuti ikan asli. Angka `gemuk` haruan, baung, dan patin dari FishBase,
 /// papuyu dari penelitian di rawa Mahakam, sapat dihitung dari ikan tangkapan di rawa Kabupaten Banjar.
-/// Seluang memakai angka perkiraan untuk ikan sebentuk.
-/// Barang hanyut ada di akhir, semuanya sekitar 1 dari 10 lemparan. Urutannya sama dengan lembar ikan di seni/bangun.js.
-pub static IKAN: [Ikan; 11] = [
+/// Seluang dan tapah memakai angka perkiraan untuk ikan sebentuk.
+/// Barang hanyut semuanya sekitar 1 dari 10 lemparan. Urutannya sama dengan lembar ikan di seni/bangun.js.
+pub static IKAN: [Ikan; 12] = [
     ikan(Seluang, (6.0, 14.0), (0.008, 3.02), 0.05, 30.0, 14.0),
     ikan(Sapat, (9.0, 18.0), (0.0196, 3.0), 0.2, 24.0, 12.0),
     ikan(Papuyu, (10.0, 20.0), (0.0151, 3.06), 0.4, 20.0, 14.0),
@@ -145,6 +149,7 @@ pub static IKAN: [Ikan; 11] = [
     hanyut(Plastik, 20.0, 1.5),
     hanyut(Botol, 24.0, 1.5),
     hanyut(Sampah, 22.0, 1.5),
+    ikan(Tapah, (70.0, 140.0), (0.005, 3.0), 1.15, 0.0, 0.0), // hanya di lubuk, lihat `pilih_ikan`
 ];
 
 impl Ikan {
@@ -168,6 +173,7 @@ impl Ikan {
     /// Kapan paling mudah didapat, untuk album.
     pub fn waktu(&self) -> &'static str {
         match self.siang / self.malam {
+            _ if self.barang == Tapah => "Hanya di lubuk sungai",
             n if n > 1.6 => "Banyak di siang hari",
             n if n < 0.6 => "Banyak di malam hari",
             _ => "Ada siang dan malam",
@@ -182,7 +188,8 @@ impl Ikan {
             Papuyu => "Bisa merayap di darat",
             Haruan => "Lauk ketupat Kandangan",
             Baung => "Berkumis, tidak bersisik",
-            Patin => "Paling berat di sungai ini",
+            Patin => "Gemuk, gurih dibakar",
+            Tapah => "Raja lubuk, rakus sekali",
             Sandal => "Punya siapa, nah?",
             Kain => "Lepas dari jemuran orang hulu.",
             Plastik => "Kukira tadi ikan besar.",
@@ -219,9 +226,16 @@ pub fn singkat_berat(gram: u32) -> String {
     tulis_berat(gram as f32).replace("gram", "g")
 }
 
-/// Memilih ikan. `acak` antara 0 dan 1.
-pub fn pilih_ikan(malam: bool, acak: f32) -> &'static Ikan {
-    let bobot = |i: &Ikan| if malam { i.malam } else { i.siang };
+/// Memilih ikan. `acak` antara 0 dan 1. Di lubuk hanya ada ikan besar, seperempatnya tapah.
+pub fn pilih_ikan(malam: bool, lubuk: bool, acak: f32) -> &'static Ikan {
+    let biasa = |i: &Ikan| if malam { i.malam } else { i.siang };
+    let besar = |i: &&Ikan| i.kuat >= 0.7 && i.barang != Tapah;
+    let bobot = |i: &Ikan| match i.barang {
+        _ if !lubuk => biasa(i),
+        Tapah => IKAN.iter().filter(besar).map(biasa).sum::<f32>() / 3.0,
+        _ if besar(&i) => biasa(i),
+        _ => 0.0,
+    };
     let mut sisa = acak * IKAN.iter().map(bobot).sum::<f32>();
     for i in &IKAN {
         sisa -= bobot(i);
@@ -249,6 +263,7 @@ mod tes {
         sama(Haruan, "129 gram", "1,7 kg");
         sama(Baung, "137 gram", "1,4 kg");
         sama(Patin, "408 gram", "5,0 kg");
+        sama(Tapah, "1,7 kg", "13,7 kg");
         assert_eq!(tulis_berat(999.7), "1,0 kg");
     }
 
@@ -266,7 +281,12 @@ mod tes {
     #[test]
     fn barang_hanyut_jarang_tapi_laku() {
         for malam in [false, true] {
-            let dapat: Vec<_> = (0..1000).map(|i| pilih_ikan(malam, (i as f32 + 0.5) / 1000.0).barang).collect();
+            let dapat: Vec<_> = (0..1000).map(|i| pilih_ikan(malam, false, (i as f32 + 0.5) / 1000.0).barang).collect();
+            assert!(!dapat.contains(&Tapah), "tapah hanya di lubuk");
+            let lubuk = (0..1000).map(|i| pilih_ikan(malam, true, (i as f32 + 0.5) / 1000.0));
+            let (tapah, lain): (Vec<_>, Vec<_>) = lubuk.partition(|i| i.barang == Tapah);
+            assert_eq!(tapah.len(), 250);
+            assert!(lain.iter().all(|i| i.kuat >= 0.7));
             let hanyut = dapat.iter().filter(|b| b.hanyut()).count();
             assert!((80..=120).contains(&hanyut), "{hanyut} dari 1000");
             for b in SEMUA.into_iter().filter(|b| b.hanyut()) {

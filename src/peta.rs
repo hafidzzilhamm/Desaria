@@ -92,6 +92,7 @@ pub struct Kampung {
     riak: Vec<Riak>,
     lampu: Vec<(Vec2, f32)>,
     pub letak_petak: Vec<Vec2>,
+    pub jukung_didayung: bool, // tidak ada di tambatannya
 }
 
 impl Kampung {
@@ -154,6 +155,7 @@ impl Kampung {
             riak,
             lampu: lampu.collect(),
             letak_petak,
+            jukung_didayung: false,
         }
     }
 
@@ -208,6 +210,14 @@ impl Kampung {
                 return None;
             }
             [2.6, 2.2, 1.8, 1.4, 1.1].iter().map(|&j| p + a * j).find(|&q| kosong(q))
+        })
+    }
+
+    /// Jukung muat di `p` dengan haluan `arah`.
+    pub fn bisa_dilayari(&self, p: Vec2, arah: f32) -> bool {
+        muat_jukung(p, arah, |q| {
+            let kena = |b: &Benda| b.mengapung && b.nama != "jukungAyah" && b.telapak.contains(q);
+            sel(&self.pijakan, q) == b'~' && !self.benda.iter().any(kena)
         })
     }
 
@@ -282,6 +292,25 @@ impl Kampung {
         }
     }
 
+    /// Lubuk: riak melingkar dan bayangan ikan besar yang berputar di bawahnya.
+    pub fn gambar_lubuk(&self, kamera: &Kamera, lubuk: impl Iterator<Item = Vec2>) {
+        let (z, waktu) = (kamera.zoom(), get_time() as f32);
+        for l in lubuk {
+            let p = kamera.ke_layar(iso(l));
+            for i in 0..3 {
+                let a = waktu * 0.5 + i as f32 * 2.1;
+                let ikan = p + vec2(a.cos() * 34.0, a.sin() * 15.0) * z;
+                let arah = vec2(-a.sin() * 34.0, a.cos() * 15.0).to_angle().to_degrees();
+                draw_ellipse(ikan.x, ikan.y, 15.0 * z, 4.6 * z, arah, Color::new(0.10, 0.25, 0.25, 1.0));
+            }
+            for i in 0..3 {
+                let umur = (waktu * 0.28 + i as f32 / 3.0 + l.x).fract();
+                let warna = Color::new(0.96, 0.90, 0.78, (umur * std::f32::consts::PI).sin() * 0.55);
+                draw_ellipse_lines(p.x, p.y, (12.0 + umur * 50.0) * z, (5.5 + umur * 23.0) * z, 0.0, 1.8 * z, warna);
+            }
+        }
+    }
+
     /// Cahaya jendela. `terang` 0 siang, 1 malam.
     pub fn gambar_lampu(&self, kamera: &Kamera, cahaya: &Texture2D, terang: f32) {
         for &(p, besar) in &self.lampu {
@@ -307,6 +336,9 @@ impl Kampung {
 
         for b in &mut self.benda {
             let Some(g) = &b.gambar else { continue };
+            if self.jukung_didayung && b.nama == "jukungAyah" {
+                continue;
+            }
             let mut titik = kamera.ke_layar(iso(b.posisi));
             let sudut = titik - g.jangkar * z;
             let kotak = Rect::new(sudut.x, sudut.y, g.ukuran.x * z, g.ukuran.y * z);
@@ -316,17 +348,21 @@ impl Kampung {
 
             let tertutup = |p: &Pemain| {
                 let kaki = kamera.ke_layar(iso(p.posisi));
-                let badan = Rect::new(kaki.x - 12.0 * z, kaki.y - 60.0 * z, 24.0 * z, 60.0 * z);
+                let badan = match p.jukung {
+                    Some(_) => Rect::new(kaki.x - 70.0 * z, kaki.y - 50.0 * z, 140.0 * z, 70.0 * z),
+                    None => Rect::new(kaki.x - 12.0 * z, kaki.y - 60.0 * z, 24.0 * z, 60.0 * z),
+                };
                 kotak.overlaps(&badan) && b.di_depan(p.posisi)
             };
             if let Some(n) = orang.iter().position(|p| tertutup(p)) {
                 for p in orang.drain(n..).rev() {
-                    p.gambar(lembar, kamera.ke_layar(iso(p.posisi)), z);
+                    p.gambar_di_kampung(lembar, atlas, kamera.ke_layar(iso(p.posisi)), z);
                 }
             }
             let menutupi = aku.is_some_and(|p| {
                 let dada = kamera.ke_layar(iso(p.posisi)) - vec2(0.0, 30.0 * z);
-                kotak.h > 70.0 * z
+                !b.mengapung
+                    && kotak.h > 70.0 * z
                     && dada.x > kotak.x + kotak.w * 0.12
                     && dada.x < kotak.right() - kotak.w * 0.12
                     && dada.y > kotak.y + kotak.h * 0.1
@@ -342,7 +378,7 @@ impl Kampung {
             atlas.gambar_potongan(g, titik, z, warna);
         }
         for p in orang.drain(..).rev() {
-            p.gambar(lembar, kamera.ke_layar(iso(p.posisi)), z);
+            p.gambar_di_kampung(lembar, atlas, kamera.ke_layar(iso(p.posisi)), z);
         }
     }
 }
@@ -354,6 +390,12 @@ pub fn sinar(cahaya: &Texture2D, p: Vec2, jari: f32, alfa: f32) {
         ..Default::default()
     };
     draw_texture_ex(cahaya, p.x - jari, p.y - jari, Color::new(1.0, 0.78, 0.36, alfa), param);
+}
+
+/// Badan jukung dan kedua ujungnya harus di air, tidak terlalu dekat ke seberang yang tertutup pohon.
+fn muat_jukung(p: Vec2, arah: f32, air: impl Fn(Vec2) -> bool) -> bool {
+    let ujung = Vec2::from_angle(arah) * 1.25;
+    p.y < 27.4 && (0..8).all(|i| air(p + Vec2::from_angle(i as f32 * 0.785) * 0.5)) && air(p + ujung) && air(p - ujung)
 }
 
 fn sel(pijakan: &[&[u8]], p: Vec2) -> u8 {
@@ -371,6 +413,28 @@ fn sel(pijakan: &[&[u8]], p: Vec2) -> u8 {
 #[cfg(test)]
 mod tes {
     use super::*;
+
+    /// Dari tambatan, jukung harus bisa sampai ke semua lubuk.
+    #[test]
+    fn lubuk_terjangkau_jukung() {
+        use crate::{dunia::LUBUK, jukung::TAMBATAN};
+        let peta: Vec<&[u8]> = include_str!("../aset/pijakan.txt").lines().map(str::as_bytes).collect();
+        let muat = |x: i32, y: i32, n: i32| {
+            muat_jukung(vec2(x as f32, y as f32) / SEL, n as f32 * std::f32::consts::FRAC_PI_8, |q| sel(&peta, q) == b'~')
+        };
+        assert!(muat_jukung(TAMBATAN, std::f32::consts::FRAC_PI_2, |q| sel(&peta, q) == b'~'), "tersangkut di tambatan");
+        let mut sudah = std::collections::HashSet::new();
+        let mut antre = vec![((TAMBATAN.x * SEL) as i32 + 1, (TAMBATAN.y * SEL) as i32, 4)];
+        while let Some((x, y, n)) = antre.pop() {
+            if muat(x, y, n) && sudah.insert((x, y, n)) {
+                antre.extend([(x + 1, y, n), (x - 1, y, n), (x, y + 1, n), (x, y - 1, n), (x, y, (n + 1) % 8), (x, y, (n + 7) % 8)]);
+            }
+        }
+        for l in LUBUK {
+            let dekat = sudah.iter().any(|&(x, y, _)| vec2(x as f32, y as f32).distance(l * SEL) < 2.0);
+            assert!(dekat, "lubuk {l} tidak terjangkau");
+        }
+    }
 
     /// Semua tempat penting harus bisa dicapai dengan jalan kaki dari titik awal.
     #[test]

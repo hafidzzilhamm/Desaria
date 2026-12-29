@@ -1,5 +1,7 @@
 //! Tokoh pemain: gerak, tabrakan, dan gambar berlapis.
 
+use crate::gambar::Atlas;
+use crate::jukung::Jukung;
 use crate::rupa::Lapisan;
 use macroquad::prelude::*;
 
@@ -19,6 +21,7 @@ pub struct Pemain {
     hadap_kanan: bool,
     hadap_belakang: bool,
     pub lapisan: Lapisan,
+    pub jukung: Option<Jukung>, // kalau sedang di atas jukung
 }
 
 impl Pemain {
@@ -32,6 +35,7 @@ impl Pemain {
             hadap_kanan: false,
             hadap_belakang: false,
             lapisan,
+            jukung: None,
         }
     }
 
@@ -42,15 +46,7 @@ impl Pemain {
         if arah.length() < 0.05 || self.kerja > 0.0 {
             return;
         }
-        if arah.x.abs() > 0.1 {
-            self.hadap_kanan = arah.x > 0.0;
-        }
-        if arah.y.abs() > 0.1 {
-            self.hadap_belakang = arah.y < 0.0;
-        }
-
-        // Layar diputar 45 derajat menjadi arah petak
-        let langkah = vec2(arah.x + arah.y, arah.y - arah.x) * std::f32::consts::FRAC_1_SQRT_2 * LAJU * dt;
+        let langkah = self.hadapkan(arah) * LAJU * dt;
         self.hadap = langkah.normalize_or_zero();
         let awal = self.posisi;
         // Tiap sumbu dicoba sendiri supaya tokoh menyusuri dinding, bukan macet
@@ -64,6 +60,23 @@ impl Pemain {
         self.jalan = pindah > langkah.length() * 0.2;
     }
 
+    /// Menoleh ke arah di layar. Menghasilkan arahnya di petak, yang terputar 45 derajat.
+    pub fn hadapkan(&mut self, arah: Vec2) -> Vec2 {
+        if arah.length() < 0.05 {
+            return Vec2::ZERO;
+        }
+        if arah.x.abs() > 0.1 {
+            self.hadap_kanan = arah.x > 0.0;
+        }
+        if arah.y.abs() > 0.1 {
+            self.hadap_belakang = arah.y < 0.0;
+        }
+        vec2(arah.x + arah.y, arah.y - arah.x) * std::f32::consts::FRAC_1_SQRT_2
+    }
+
+    pub fn kanan(&self) -> bool {
+        self.hadap_kanan
+    }
     pub fn atur_arah(&mut self, kanan: bool, belakang: bool) {
         self.hadap_kanan = kanan;
         self.hadap_belakang = belakang;
@@ -107,21 +120,35 @@ impl Pemain {
 
     /// Letak tangan, dalam satuan gambar.
     pub fn tangan(&self) -> Vec2 {
-        crate::peta::iso(self.posisi) + vec2(if self.hadap_kanan { 10.0 } else { -10.0 }, -22.0)
+        let tinggi = if self.jukung.is_some() { 4.0 } else { 22.0 };
+        crate::peta::iso(self.posisi) + vec2(if self.hadap_kanan { 10.0 } else { -10.0 }, -tinggi)
+    }
+    /// Sedikit di atas kepala, dalam satuan gambar.
+    pub fn atas_kepala(&self) -> Vec2 {
+        crate::peta::iso(self.posisi) - vec2(0.0, if self.jukung.is_some() { 54.0 } else { 74.0 })
     }
 
-    /// Dari pinggang ke atas, untuk orang yang duduk di jukung pada lukisan.
-    pub fn gambar_separuh(&self, lembar: &Texture2D, pinggang: Vec2, z: f32) {
-        const TINGGI: f32 = 56.0; // dari puncak pose sampai pinggang
+    /// Badan yang duduk di jukung: `tinggi` satuan pertama dari puncak pose, 56 sampai pinggang.
+    /// `bawah` adalah tepi bawah potongannya.
+    pub fn gambar_separuh(&self, lembar: &Texture2D, bawah: Vec2, z: f32, tinggi: f32) {
+        let kolom = if self.hadap_belakang { 3 } else { 0 };
         for (nomor, warna) in self.lapisan {
-            let asal = vec2((nomor / BARIS * 6) as f32, (nomor % BARIS) as f32) * SEL * SKALA_LEMBAR;
+            let asal = vec2((nomor / BARIS * 6 + kolom) as f32, (nomor % BARIS) as f32) * SEL * SKALA_LEMBAR;
             let param = DrawTextureParams {
-                dest_size: Some(vec2(SEL.x, TINGGI) * z),
-                source: Some(Rect::new(asal.x, asal.y, SEL.x * SKALA_LEMBAR, TINGGI * SKALA_LEMBAR)),
+                dest_size: Some(vec2(SEL.x, tinggi) * z),
+                source: Some(Rect::new(asal.x, asal.y, SEL.x * SKALA_LEMBAR, tinggi * SKALA_LEMBAR)),
                 flip_x: self.hadap_kanan,
                 ..Default::default()
             };
-            draw_texture_ex(lembar, pinggang.x - KAKI.x * z, pinggang.y - TINGGI * z, warna, param);
+            draw_texture_ex(lembar, bawah.x - KAKI.x * z, bawah.y - tinggi * z, warna, param);
+        }
+    }
+
+    /// Di kampung, berdiri atau di atas jukungnya.
+    pub fn gambar_di_kampung(&self, lembar: &Texture2D, atlas: &Atlas, titik: Vec2, z: f32) {
+        match self.jukung {
+            Some(j) => self.gambar_di_jukung(j, lembar, atlas, titik, z),
+            None => self.gambar(lembar, titik, z),
         }
     }
 

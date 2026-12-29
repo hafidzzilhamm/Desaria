@@ -7,13 +7,17 @@ use crate::barang::{
 };
 use crate::cerita::{Hadiah, Hal, Isi as Butuh, Pesanan, Tugas, BAB, BAB_PESANAN, LANGKAH, PERMINTAAN, PESANAN, UTANG};
 use crate::warga::{self, DARMAN};
+use macroquad::math::{vec2, Vec2};
 use macroquad::rand;
 use nanoserde::{DeJson, SerJson};
 
 pub const BANGUN: f32 = 6.0 * 60.0;
 const TENGAH_MALAM: f32 = 24.0 * 60.0;
 const DETIK_SEHARI: f32 = 5.0 * 60.0; // lama satu hari di dunia nyata
-pub const PASAR_BUKA: &str = "Pasar terapung buka jam 06.00 sampai 09.00. Naik dari ujung titian";
+pub const PASAR_BUKA: &str = "Pasar terapung buka jam 06.00 sampai 09.00. Dayung jukungmu ke sana";
+const PASAR_TUTUP: f32 = 9.0;
+pub const LUBUK: [Vec2; 6] = [vec2(3.4, 25.0), vec2(8.2, 26.0), vec2(10.4, 24.2), vec2(20.4, 23.6), vec2(22.8, 24.0), vec2(28.6, 25.6)];
+const IKAN_LUBUK: u32 = 3; // tiap lubuk, tiap hari
 const PELUANG_HUJAN: f32 = 0.35;
 const ENERGI_KETIDURAN: f32 = 60.0;
 pub const ENERGI_MANCING: f32 = 1.0;
@@ -163,6 +167,8 @@ pub struct Dunia {
     hari_antar: u32, // hari terakhir pesanan harian diantar
     #[nserde(default)]
     pub pesanan_diantar: u32,
+    #[nserde(default)]
+    lubuk_dipancing: [u32; 2], // berapa kali hari ini
 }
 
 impl Dunia {
@@ -187,6 +193,7 @@ impl Dunia {
             khasiat: (0.0, 0.0),
             hari_antar: 0,
             pesanan_diantar: 0,
+            lubuk_dipancing: [0; 2],
         }
         .rapikan();
         d.tambah(BibitCabai, 6);
@@ -394,6 +401,7 @@ impl Dunia {
             self.hujan = (mulai, (mulai + rand::gen_range(2.5, 6.0) * 60.0).min(TENGAH_MALAM));
         }
         self.khasiat = (0.0, 0.0);
+        self.lubuk_dipancing = [0; 2];
         self.catat(Hal::Tidur);
         if self.rumah >= 1 {
             // Talang di atap baru menyiram kebun semalaman
@@ -605,9 +613,26 @@ impl Dunia {
         format!("{} memesan {} {}, dibayar {bayar}", warga::NAMA[p.warga], p.jumlah, p.barang.nama().to_lowercase())
     }
 
+    /// Dua lubuk hari ini, yang masih ada ikannya. Tempatnya berpindah tiap hari.
+    pub fn lubuk(&self) -> impl Iterator<Item = (usize, Vec2)> + '_ {
+        let (n, hari) = (LUBUK.len(), self.hari as usize);
+        let tempat = [hari % n, (hari + 2 + hari / n % 3) % n];
+        let ada = move |i: &usize| self.dapat(Hadiah::Jukung) && self.lubuk_dipancing[*i] < IKAN_LUBUK;
+        (0..2).filter(ada).map(move |i| (i, LUBUK[tempat[i]]))
+    }
+    pub fn pancing_lubuk(&mut self, n: usize) {
+        self.lubuk_dipancing[n] += 1;
+    }
+
+    /// Seberapa jauh jukung pedagang dari tempat mangkalnya. Sesudah pasar tutup mereka pergi ke hilir.
+    pub fn pedagang(&self) -> Option<f32> {
+        let sesudah = (self.menit - PASAR_TUTUP * 60.0).max(0.0) / 60.0;
+        (self.tamat() && sesudah < 1.0).then_some(sesudah * 18.0)
+    }
+
     /// Pasar terapung: tiap pagi, sesudah cerita tamat.
     pub fn pasar_buka(&self) -> bool {
-        self.tamat() && self.menit < 9.0 * 60.0
+        self.tamat() && self.menit < PASAR_TUTUP * 60.0
     }
 
     fn kemajuan(&self, butuh: Butuh) -> String {
@@ -775,6 +800,22 @@ mod tes {
     }
 
     #[test]
+    fn lubuk_dua_sehari_dan_bisa_habis() {
+        let mut d = Dunia::baru();
+        assert_eq!(d.lubuk().count(), 0, "belum punya jukung");
+        d.langkah = LANGKAH.len();
+        for _ in 0..40 {
+            let l: Vec<_> = d.lubuk().collect();
+            assert!(l.len() == 2 && l[0].1 != l[1].1);
+            d.tidur(false);
+        }
+        (0..IKAN_LUBUK).for_each(|_| d.pancing_lubuk(0));
+        assert_eq!(d.lubuk().map(|l| l.0).collect::<Vec<_>>(), [1]);
+        d.tidur(false);
+        assert_eq!(d.lubuk().count(), 2);
+    }
+
+    #[test]
     fn khasiat_makanan_semenit() {
         let mut d = Dunia::baru();
         d.beli(&DAGANGAN[4]).unwrap();
@@ -931,12 +972,12 @@ mod tes {
     #[test]
     fn album_terisi_sampai_lengkap() {
         let mut d = Dunia::baru();
-        assert_eq!((d.album().count(), d.catat_ikan(Sandal, 25.0)), (6, None));
+        assert_eq!((d.album().count(), d.catat_ikan(Sandal, 25.0)), (7, None));
         assert_eq!(d.catat_ikan(Patin, 60.0), Some("baru di album"));
         assert_eq!(d.catat_ikan(Patin, 50.0), None);
         assert_eq!(d.catat_ikan(Patin, 70.0), Some("paling berat sejauh ini"));
-        let sisa = [Seluang, Sapat, Papuyu, Haruan, Baung].map(|b| d.catat_ikan(b, 10.0));
-        assert_eq!((sisa[3], sisa[4]), (Some("baru di album"), Some("album ikanmu lengkap")));
+        let sisa = [Seluang, Sapat, Papuyu, Haruan, Baung, Tapah].map(|b| d.catat_ikan(b, 10.0));
+        assert_eq!((sisa[4], sisa[5]), (Some("baru di album"), Some("album ikanmu lengkap")));
         assert_eq!(d.rekor(Patin), 70.0);
         assert!(d.album().all(|(i, _)| !i.cerita().is_empty()));
     }

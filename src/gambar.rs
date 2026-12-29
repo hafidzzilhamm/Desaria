@@ -60,10 +60,21 @@ impl Atlas {
     }
 
     pub fn gambar_potongan(&self, p: &Potongan, posisi: Vec2, skala: f32, warna: Color) {
-        let sudut = posisi - p.jangkar * skala;
+        self.lukis(p, posisi, skala, warna, false);
+    }
+
+    /// Dibalik kiri ke kanan kalau `cermin`.
+    pub fn gambar_cermin(&self, nama: &str, posisi: Vec2, skala: f32, cermin: bool) {
+        self.lukis(&self.cari(nama), posisi, skala, WHITE, cermin);
+    }
+
+    fn lukis(&self, p: &Potongan, posisi: Vec2, skala: f32, warna: Color, cermin: bool) {
+        let jangkar = if cermin { vec2(p.ukuran.x - p.jangkar.x, p.jangkar.y) } else { p.jangkar };
+        let sudut = posisi - jangkar * skala;
         let param = DrawTextureParams {
             dest_size: Some(p.ukuran * skala),
             source: Some(p.asal),
+            flip_x: cermin,
             ..Default::default()
         };
         draw_texture_ex(&self.tekstur, sudut.x, sudut.y, warna, param);

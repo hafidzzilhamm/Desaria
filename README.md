@@ -16,14 +16,15 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Cerita utama: prolog, lima bab, dan epilog, dengan lima lukisan
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
 - Pesanan harian: tiap pagi seorang warga memesan sesuatu dan membayar dua kali harga warung
-- Memancing enam jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
+- Jukung Abah bisa didayung setelah ditambal. Tiap hari ada dua lubuk di sungai yang isinya ikan besar, dan hanya di sana ada tapah
+- Memancing tujuh jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
 - Berat ikan dalam gram dan kilogram, dihitung dari panjangnya dengan rumus panjang-berat tiap jenis ikan. Harganya mengikuti beratnya
 - Sekitar satu dari sepuluh lemparan yang tersangkut bukan ikan: sandal, kain, plastik, botol, atau sampah. Semuanya laku di warung
 - Album ikan berisi rekor berat tiap jenis. Yang belum dapat hanya kelihatan bayangannya
 - Berkebun cabai, terong, dan jagung. Tumbuhnya 30 detik sampai 1 menit, sisa waktunya tertulis di tiap tanaman
 - Hujan turun sewaktu-waktu dan menyiram kebun
 - Warung untuk menjual hasil dan membeli bibit atau makanan. Pisang goreng membuat ikan cepat menggigit, es teh membuat jalan lebih cepat, masing-masing semenit
-- Pasar terapung yang buka tiap pagi setelah cerita tamat
+- Pasar terapung yang buka tiap pagi setelah cerita tamat. Pedagangnya didatangi dengan jukung
 - Rumah Abah bisa diperbaiki tiga tahap. Atap baru menyiram kebun tiap malam, teras menaikkan harga ikan 20%, dan ukiran membuat tetangga memberi bibit tiap pagi
 - Minimap, dan peta besar dengan nama tempat, letak warga, dan tujuan cerita
 - Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, dan layar penuh
@@ -37,7 +38,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 
 | | HP | PC |
 |---|---|---|
-| Berjalan | geser jari | `WASD`, panah, atau geser tetikus |
+| Berjalan dan mendayung | geser jari | `WASD`, panah, atau geser tetikus |
 | Aksi | tombol kanan bawah | `E` |
 | Memancing | ketuk bulatan | klik bulatan, `E`, atau spasi |
 | Catatan | ketuk papan tujuan | `C` |
@@ -57,8 +58,8 @@ Rust, [Macroquad](https://macroquad.rs), dan WebAssembly, ditambah HTML, CSS, da
 
 - **Gambar dari kode.** Bangunan, orang, ikan, dan lukisan ditulis sebagai SVG di `seni/`, lalu dirakit menjadi satu lembar gambar. Tokoh disusun dari lapisan rambut, baju, dan badan yang warnanya diatur saat bermain.
 - **Suara dari kode.** `seni/suara.py` menghitung petikan senar, suling, babun, dan gong, lalu menyusun lagunya.
-- **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, sapaan, dan ikan terberat waktu lomba. Kebun, uang, dan hari tetap milik masing-masing.
-- **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki.
+- **Main bareng tanpa server game.** Pemain saling tersambung langsung lewat WebRTC, dan yang membuka kampung meneruskan kabar ke tamunya. Server umum [PeerJS](https://peerjs.com) hanya mempertemukan mereka lewat kode. Yang dikirim: nama, tampilan, posisi, arah jukung, sapaan, dan ikan terberat waktu lomba. Kebun, uang, dan hari tetap milik masing-masing.
+- **Tes.** `cargo test` memainkan cerita dari awal sampai tamat, menghitung peluang dapat tiap ikan dari 400 percobaan, dan memeriksa apakah semua tempat penting bisa dicapai dengan jalan kaki atau jukung.
 
 ## Menjalankan sendiri
 

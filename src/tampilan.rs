@@ -231,7 +231,7 @@ pub fn tata_warung(jumlah: usize) -> TataWarung {
     let (l, t) = (screen_width(), screen_height());
     let datar = l > t;
     // Panel selalu cukup untuk isi terbanyak supaya letaknya tidak berubah-ubah
-    let (kolom, baris) = if datar { (7, 2) } else { (3, 5) };
+    let (kolom, baris) = if datar { (8, 2) } else { (3, 5) };
     let penuh = vec2(kolom as f32 * 106.0 + 26.0, baris as f32 * 98.0 + 122.0);
     let s = 1.2f32.min((l - 24.0) / penuh.x).min((t - 24.0) / penuh.y);
     let panel = Rect::new((l - penuh.x * s) / 2.0, (t - penuh.y * s) / 2.0, penuh.x * s, penuh.y * s);
@@ -430,7 +430,7 @@ impl Tampilan {
         self.tuts("N", k, sentuh);
     }
 
-    pub fn peta_besar(&self, tanda: &[(Tanda, Vec2)]) {
+    pub fn peta_besar(&self, tanda: &[(Tanda, Vec2)], lubuk: impl Iterator<Item = Vec2>) {
         const TEMPAT: [(&str, Vec2); 6] = [
             ("Kebun", vec2(4.1, 15.9)),
             ("Rumah Abah", vec2(10.6, 17.0)),
@@ -446,7 +446,7 @@ impl Tampilan {
         self.tulis("Ketuk untuk menutup", k.right() - 16.0 * s, k.y + 23.0 * s, 12.0 * s, 1.0, BATA);
         self.gambar_peta(&self.peta, g);
         let huruf = (g.w / 44.0).clamp(10.0, 15.0);
-        for (nama, p) in TEMPAT {
+        for (nama, p) in TEMPAT.into_iter().chain(lubuk.map(|p| ("Lubuk", p))) {
             let p = (iso(p) - WILAYAH.point()) / WILAYAH.size() * g.size() + g.point();
             let l = self.lebar(nama, huruf) + huruf;
             draw_rectangle(p.x - l / 2.0, p.y - huruf * 0.75, l, huruf * 1.5, alfa(ULIN, 0.82));
@@ -455,7 +455,7 @@ impl Tampilan {
         self.gambar_tanda(g, tanda, (g.w / 125.0).clamp(4.0, 6.0));
         let y = g.bottom() + 18.0 * s;
         let mut x = k.x + 18.0 * s;
-        for (jenis, teks) in [(Tanda::Aku, "Kamu"), (Tanda::Warga, "Warga"), (Tanda::Teman, "Teman"), (Tanda::Tujuan, "Cerita"), (Tanda::Minta, "Permintaan")] {
+        for (jenis, teks) in [(Tanda::Aku, "Kamu"), (Tanda::Warga, "Warga"), (Tanda::Teman, "Teman"), (Tanda::Tujuan, "Tujuan"), (Tanda::Minta, "Permintaan")] {
             let turun = if matches!(jenis, Tanda::Tujuan | Tanda::Minta) { 9.0 * s } else { 0.0 };
             self.tanda(jenis, vec2(x, y + turun), 4.2 * s);
             self.tulis(teks, x + 11.0 * s, y, 11.5 * s, 0.0, ULIN);
@@ -602,7 +602,7 @@ impl Tampilan {
         };
         draw_texture_ex(gambar, sudut.x, sudut.y, WHITE, param);
         for (p, sosok) in orang {
-            sosok.gambar_separuh(lembar, sudut + *p * z, 3.6 * z);
+            sosok.gambar_separuh(lembar, sudut + *p * z, 3.6 * z, 56.0);
         }
     }
 
@@ -1063,14 +1063,14 @@ impl Tampilan {
     pub fn album(&self, d: &Dunia) {
         let (l, t) = (screen_width(), screen_height());
         draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.45));
-        let kolom = if l > t { 3 } else { 2 };
-        let ukuran = vec2(kolom as f32 * SEL_ALBUM.x + 18.0, (6 / kolom) as f32 * SEL_ALBUM.y + 60.0);
+        let kolom = if l > t { 4 } else { 2 };
+        let ukuran = vec2(kolom as f32 * SEL_ALBUM.x + 18.0, 8usize.div_ceil(kolom) as f32 * SEL_ALBUM.y + 60.0);
         let s = skala().min((l - 24.0) / ukuran.x).min((t - 24.0) / ukuran.y);
         let k = Rect::new((l - ukuran.x * s) / 2.0, (t - ukuran.y * s) / 2.0, ukuran.x * s, ukuran.y * s);
         self.papan(k, 1.0);
         self.tulis("Album ikan", k.x + 16.0 * s, k.y + 26.0 * s, 20.0 * s, 0.0, ULIN);
         let dapat = d.album().filter(|(_, rekor)| *rekor > 0.0).count();
-        let teks = if dapat == 6 { "Lengkap".to_string() } else { format!("{dapat} dari 6 jenis") };
+        let teks = if dapat == d.album().count() { "Lengkap".to_string() } else { format!("{dapat} dari {} jenis", d.album().count()) };
         self.tulis(&teks, k.right() - 16.0 * s, k.y + 26.0 * s, 15.0 * s, 1.0, BATA);
         for (n, (ikan, rekor)) in d.album().enumerate() {
             let sudut = vec2(9.0 + (n % kolom) as f32 * SEL_ALBUM.x, 48.0 + (n / kolom) as f32 * SEL_ALBUM.y);
@@ -1106,7 +1106,7 @@ impl Tampilan {
             return;
         }
         // Gambarnya ikut panjang ikan. Dipangkatkan supaya seluang tetap kelihatan di sebelah patin
-        let z = 4.0 * (panjang / 90.0).powf(0.36) * s * lenting((umur - 0.2) / 0.3);
+        let z = 4.0 * (panjang.min(100.0) / 90.0).powf(0.36) * s * lenting((umur - 0.2) / 0.3);
         self.gambar_ikan(ikan.barang, vec2(l / 2.0, k.y + 62.0 * s), z, WHITE);
         self.tulis(&ikan.sebutan(panjang), l / 2.0, k.y + 124.0 * s, 22.0 * s, 0.5, ULIN);
         if ikan.barang.hanyut() {

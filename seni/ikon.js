@@ -27,6 +27,7 @@ const jenisIkan = {
   papuyu: ikan({ l: 17, t: 8, c: '#7C8350', perut: '#D9C27F', atas: p('M-8,-6L-6,-11L-3.5,-7.6L-1,-12L1.5,-7.6L4,-11L6,-6.4L9,-8L9,-4Z', '#566039') }),
   haruan: ikan({ l: 21, t: 6.4, c: '#5D5A45', atas: p('M-9,-5Q-6,-10 0,-9.4L10,-8Q13,-6 12,-3Z', '#46473A'), motif: [-7, -2, 3, 8].map((x) => p(`M${x},-4.8l3.6,0l-2.4,5l-2.6,-1z`, '#38392F', 0, 'opacity=".7"')).join('') }),
   baung: ikan({ l: 21, t: 6, c: '#8A7A5A', ekor: 'cagak', kumis: true, atas: p('M-7,-5L-4,-12L1,-5.6ZM7,-4Q10,-8 13,-2.6Z', '#66593F') }),
+  tapah: ikan({ l: 25, t: 6.6, c: '#5F6B5A', perut: '#DCD6B8', ekor: 'cagak', kumis: true, atas: p('M-3,-6.4L0,-11L4,-6Z', '#454F45'), motif: p('M-4,6.6Q8,10 17,2.4L15,1.4Q6,6 -4,4.6Z', '#454F45', 1.2) }),
   patin: ikan({ l: 22, t: 7.6, c: '#7F989A', perut: '#F1EBDD', ekor: 'cagak', kumis: true, atas: p('M-6,-6.6L-3,-14L2,-7Z', '#5B7375') }),
 };
 

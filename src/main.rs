@@ -5,6 +5,7 @@ mod dunia;
 mod efek;
 mod gambar;
 mod hujan;
+mod jukung;
 mod kontrol;
 mod lomba;
 mod mancing;

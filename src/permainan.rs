@@ -1,12 +1,13 @@
 //! Alur permainan: apa yang terjadi di tiap layar dan urutan menggambarnya.
 
 use crate::bareng::{Bareng, SAPAAN};
-use crate::barang::{pilih_ikan, tulis_berat, Ikan};
+use crate::barang::{pilih_ikan, tulis_berat, Barang, Ikan};
 use crate::cerita::{self, Baris, Hadiah, Hal, Siapa, Tempat, Tugas, LANGKAH, PERMINTAAN};
 use crate::dunia::{Dunia, Kabar, Isi, Kerja, Khasiat, Minta, DAGANGAN, ENERGI_MANCING, HASIL_PANEN, TANAMAN};
 use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
 use crate::hujan;
+use crate::jukung::{self, TAMBATAN};
 use crate::kontrol::Kontrol;
 use crate::lomba::{self, Peserta, HADIAH};
 use crate::mancing::{Hasil, Nilai, Pancing, Tahap};
@@ -77,6 +78,8 @@ enum Aksi {
     Periksa,
     Rumah,
     Pasar,
+    Naik,
+    Turun,
     Belanja,
     Bicara(usize),
     Mancing(Vec2),
@@ -90,7 +93,9 @@ impl Aksi {
             Aksi::Kebun(_, Kerja::Panen) => ("Panen", "bakul"),
             Aksi::Periksa => ("Periksa", "buku"),
             Aksi::Rumah => ("Rumah", "rumah"),
-            Aksi::Pasar => ("Ke pasar", "jukungKecil"),
+            Aksi::Pasar => ("Ke pasar", "bakul"),
+            Aksi::Naik => ("Naik", "jukungKecil"),
+            Aksi::Turun => ("Turun", "jukungKecil"),
             Aksi::Belanja => ("Warung", "uang"),
             Aksi::Bicara(_) => ("Ngobrol", "bicara"),
             Aksi::Mancing(_) => ("Mancing", "joran"),
@@ -106,6 +111,7 @@ pub struct Permainan {
     rupa: Rupa,
     tokoh: Pemain,
     warga: Vec<Warga>,
+    pedagang: [Pemain; 2],
     bareng: Bareng,
     pilih_sapa: bool,
     simpanan: Option<Simpanan>,
@@ -139,6 +145,7 @@ impl Permainan {
             rupa,
             tokoh: Pemain::baru(AWAL, rupa.lapisan()),
             warga: warga::semua(),
+            pedagang: jukung::pedagang(),
             bareng: Bareng::default(),
             pilih_sapa: false,
             simpanan: web::ambil(Ambil::Simpanan).and_then(|t| Simpanan::deserialize_json(&t).ok()),
@@ -265,6 +272,7 @@ impl Permainan {
         self.nama.clear();
         self.rupa = Rupa::default();
         self.tokoh = Pemain::baru(AWAL, self.rupa.lapisan());
+        self.kampung.jukung_didayung = false;
         self.bareng.tamu.clear();
         self.bareng.lomba = Default::default();
         self.hasil_lomba = None;
@@ -367,7 +375,8 @@ impl Permainan {
                 if sebelum < 0.7 && umur >= 0.7 {
                     self.dunia.tidur(ketiduran);
                     self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
-                    self.tokoh.posisi = DEPAN_RUMAH;
+                    self.tokoh.turun(DEPAN_RUMAH);
+                    self.kampung.jukung_didayung = false;
                     self.tokoh.menghadap(DEPAN_RUMAH + vec2(0.0, 1.0));
                     self.kamera.lompat(DEPAN_RUMAH);
                     self.simpan();
@@ -688,6 +697,9 @@ impl Permainan {
         if self.dunia.sudah_pulang().is_some() {
             return Some(iso(DEPAN_RUMAH) - vec2(0.0, 40.0));
         }
+        if self.dunia.pasar_buka() {
+            return Some(iso(self.pedagang[0].posisi - Vec2::X) - vec2(0.0, 62.0));
+        }
         match self.dunia.tugas()? {
             Tugas::Bicara(n) => orang(n),
             Tugas::BicaraMalam(n) | Tugas::Antar(_, n) | Tugas::Bayar(_, n) => {
@@ -873,6 +885,9 @@ impl Permainan {
             }
         }
         let arah = self.kontrol.arah();
+        if self.tokoh.jukung.is_some() {
+            return self.maju_dayung(arah, dt);
+        }
         let (warga, menit, kampung) = (&self.warga, self.dunia.menit, &self.kampung);
         let kini = self.tokoh.posisi;
         let cepat = if self.dunia.khasiat(Khasiat::CepatJalan) > 0.0 { 1.4 } else { 1.0 };
@@ -892,7 +907,42 @@ impl Permainan {
         self.kamera.ikuti(self.tokoh.posisi, dt);
     }
 
+    fn maju_dayung(&mut self, arah: Vec2, dt: f32) {
+        let (kampung, kini) = (&self.kampung, self.tokoh.posisi);
+        let pedagang = self.dunia.pedagang().map(|_| &self.pedagang);
+        let muat = |p: Vec2, haluan: f32| {
+            // Boleh menjauh dari jukung lain, supaya tidak pernah terjebak
+            let terhalang = |q: Vec2| ((p - q) / vec2(2.2, 1.0)).length() < 1.0 && p.distance(q) < kini.distance(q);
+            kampung.bisa_dilayari(p, haluan) && !pedagang.into_iter().flatten().any(|o| terhalang(o.posisi))
+        };
+        if self.tokoh.dayung(arah, dt, muat) {
+            Bunyi::Colek.nada(rand::gen_range(0.55, 0.7), 0.7);
+            self.efek.percik(iso(self.tokoh.posisi) + vec2(0.0, 14.0), 3, BUIH);
+        }
+        self.kamera.ikuti(self.tokoh.posisi, dt);
+    }
+
+    fn aksi_di_jukung(&self) -> Option<Aksi> {
+        let p = self.tokoh.posisi;
+        if self.dunia.pasar_buka() && self.pedagang.iter().any(|o| o.posisi.distance(p) < 2.4) {
+            return Some(Aksi::Pasar);
+        }
+        if p.distance(TAMBATAN) < 1.3 {
+            return Some(Aksi::Turun);
+        }
+        // Di dekat lubuk kailnya dilempar ke tengah lubuk
+        let lubuk = self.lubuk_dekat().map(|(_, l)| l).filter(|l| l.distance(p) > 1.2);
+        lubuk.or_else(|| self.kampung.tempat_lempar(p, self.tokoh.hadap)).map(Aksi::Mancing)
+    }
+    fn lubuk_dekat(&self) -> Option<(usize, Vec2)> {
+        self.tokoh.jukung?;
+        self.dunia.lubuk().find(|(_, l)| l.distance(self.tokoh.posisi) < 2.6)
+    }
+
     fn aksi_tersedia(&self) -> Option<Aksi> {
+        if self.tokoh.jukung.is_some() {
+            return self.aksi_di_jukung();
+        }
         let p = self.tokoh.posisi;
         if let Some(n) = self.kampung.petak_dekat(p + self.tokoh.hadap * 0.35) {
             return self.dunia.kerja_di(n).map(|k| Aksi::Kebun(n, k));
@@ -902,8 +952,8 @@ impl Permainan {
             if periksa(Tempat::Jukung) {
                 return Some(Aksi::Periksa);
             }
-            if self.dunia.pasar_buka() {
-                return Some(Aksi::Pasar);
+            if self.dunia.dapat(Hadiah::Jukung) {
+                return Some(Aksi::Naik);
             }
         }
         let terdekat = (0..self.warga.len())
@@ -931,6 +981,19 @@ impl Permainan {
                 self.kontrol.lepas_stik();
                 self.layar = Layar::Rumah;
             }
+            Aksi::Naik => {
+                Bunyi::Papan.main();
+                self.tokoh.naik();
+                self.kampung.jukung_didayung = true;
+                if self.dunia.rekor(Barang::Tapah) == 0.0 {
+                    self.pesan = Some(("Cari lubuk, airnya beriak melingkar".to_string(), 0.0));
+                }
+            }
+            Aksi::Turun => {
+                Bunyi::Papan.main();
+                self.tokoh.turun(DEKAT_JUKUNG);
+                self.kampung.jukung_didayung = false;
+            }
             Aksi::Pasar => {
                 self.kontrol.lepas_stik();
                 self.layar = Layar::Warung { beli: false, pasar: true };
@@ -951,7 +1014,14 @@ impl Permainan {
                 }
                 self.kontrol.lepas_stik();
                 self.tokoh.menghadap(tujuan);
-                let ikan = pilih_ikan(self.dunia.malam(), rand::gen_range(0.0, 1.0));
+                let lubuk = self.lubuk_dekat();
+                if let Some((n, _)) = lubuk {
+                    self.dunia.pancing_lubuk(n);
+                }
+                if let Some(j) = &mut self.tokoh.jukung {
+                    j.memancing = true;
+                }
+                let ikan = pilih_ikan(self.dunia.malam(), lubuk.is_some(), rand::gen_range(0.0, 1.0));
                 let mut pancing = Pancing::lempar(ikan, self.dunia.dapat(Hadiah::Joran), rand::rand() as u64);
                 if self.dunia.khasiat(Khasiat::CepatGigit) > 0.0 {
                     pancing.tunggu = 0.4;
@@ -1081,6 +1151,9 @@ impl Permainan {
     }
 
     pub fn gambar(&mut self, dt: f32) {
+        if let Some(geser) = self.dunia.pedagang() {
+            jukung::atur_pedagang(&mut self.pedagang, geser);
+        }
         let aksi = matches!(self.layar, Layar::Main).then(|| self.aksi_tersedia()).flatten();
         #[cfg(feature = "uji")]
         let aksi = aksi.filter(|_| uji::POLOS.get() == 0);
@@ -1088,6 +1161,7 @@ impl Permainan {
 
         clear_background(tampilan::DAUN);
         self.kampung.gambar_tanah(&self.kamera);
+        self.kampung.gambar_lubuk(&self.kamera, self.dunia.lubuk().map(|l| l.1));
         let dituju = match aksi {
             Some(Aksi::Kebun(n, _)) => Some(n),
             _ => None,
@@ -1096,6 +1170,7 @@ impl Permainan {
         let menit = if di_judul { 15.0 * 60.0 } else { self.dunia.menit };
         let mut orang: Vec<&Pemain> = self.warga.iter().filter(|w| w.ada(menit)).map(|w| &w.sosok).collect();
         orang.extend(self.bareng.tamu.iter().map(|t| &t.sosok));
+        orang.extend(self.dunia.pedagang().iter().flat_map(|_| &self.pedagang));
         let aku = (!di_judul).then_some(&self.tokoh);
         orang.extend(aku);
         self.kampung.gambar_benda(&self.kamera, &self.atlas, &mut orang, aku, &self.lembar_tokoh, dt);
@@ -1135,12 +1210,12 @@ impl Permainan {
             _ if uji::POLOS.get() == 2 => return,
             _ => {}
         }
-        let kepala = |p: Vec2| self.kamera.ke_layar(iso(p) - vec2(0.0, 74.0));
+        let kepala = |p: &Pemain| self.kamera.ke_layar(p.atas_kepala());
         for t in &self.bareng.tamu {
-            self.ui.nama_orang(kepala(t.sosok.posisi), &t.nama, t.sapa);
+            self.ui.nama_orang(kepala(&t.sosok), &t.nama, t.sapa);
         }
         if self.bareng.nyala {
-            self.ui.nama_orang(kepala(self.tokoh.posisi), &self.nama, self.bareng.sapaku());
+            self.ui.nama_orang(kepala(&self.tokoh), &self.nama, self.bareng.sapaku());
         }
         #[cfg(feature = "uji")]
         if uji::POLOS.get() == 1 {
@@ -1157,11 +1232,11 @@ impl Permainan {
             }
         }
         if let Some(Aksi::Bicara(n)) = aksi {
-            self.ui.nama_orang(kepala(self.warga[n].sosok.posisi), self.warga[n].nama, None);
+            self.ui.nama_orang(kepala(&self.warga[n].sosok), self.warga[n].nama, None);
         }
         if let Layar::Main = self.layar {
             for w in self.warga_perlu() {
-                self.ui.penanda(kepala(w.sosok.posisi) - vec2(0.0, 6.0), false);
+                self.ui.penanda(kepala(&w.sosok) - vec2(0.0, 6.0), false);
             }
             if let Some(p) = self.letak_tujuan() {
                 self.ui.penanda(self.kamera.ke_layar(p) - vec2(0.0, 6.0), true);
@@ -1231,7 +1306,7 @@ impl Permainan {
             Layar::Warung { beli, pasar } => self.ui.warung(&self.dunia, *beli, *pasar, &self.atlas),
             Layar::Rumah => self.ui.rumah(&self.dunia, &self.atlas),
             Layar::Catatan => self.ui.catatan(&self.dunia, &self.atlas),
-            Layar::Peta => self.ui.peta_besar(&self.tanda_peta()),
+            Layar::Peta => self.ui.peta_besar(&self.tanda_peta(), self.dunia.lubuk().map(|l| l.1)),
             Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.layar_penuh, Some(&self.bareng), &self.atlas),
             Layar::Bicara { .. } => self.gambar_obrolan(true),
             Layar::Tangkapan { ikan, panjang, catatan, umur } => self.ui.tangkapan(&self.dunia, ikan, *panjang, catatan, *umur),

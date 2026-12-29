@@ -123,6 +123,31 @@ function jukung(muatan, keadaan) { // sejajar sumbu y
   } else k.garis([[-0.25, -1.1, 0.25], [0.3, 1.0, 0.28]], warna.ulin, 4.4), k.garis([[-0.25, -1.1, 0.25], [0.3, 1.0, 0.28]], terang(kayu), 2.2);
   return k;
 }
+// Jukung Abah yang bisa didayung ke segala arah. `arah` 0 sampai 7, tiap langkah 22,5 derajat dari sumbu x.
+// Lapis belakang digambar di bawah pendayungnya, lapis depan menutupi kakinya.
+function jukungDayung(arah, depan) {
+  const k = new Kanvas(), a = arah * Math.PI / 8, [c, s] = [Math.cos(a), Math.sin(a)], c0 = '#A5683E', T = 48;
+  const ke = (u, v) => [u * c - v * s, u * s + v * c]; // u sepanjang jukung, v ke samping
+  const bibir = (l, w, g, naik) => Array.from({ length: T }, (_, i) => { // keliling jukung, runcing di dua ujung
+    const t = i / T * 2 * Math.PI, u = Math.cos(t), v = Math.sign(Math.sin(t)) * (1 - Math.abs(u) ** 2.6);
+    return [...ke(u * l, v * w), g + naik * Math.abs(u) ** 3];
+  });
+  const atas = bibir(1.7, 0.42, 0.14, 0.34), lis = bibir(1.7, 0.42, 0.07, 0.34), bawah = bibir(1.67, 0.32, -0.1, 0.44), t2 = (p) => p.map((q) => iso(...q));
+  if (!depan) {
+    k.bidang(t2(atas), teduh(kayuTua, 0.3));
+    k.poli([[-1.35, 0.07], [1.35, 0.07], [1.35, -0.07], [-1.35, -0.07]].map(([u, v]) => [...ke(u, v), 0.1]), teduh(kayuTua, 0.12), { garis: null });
+    for (const [u, w] of [[-0.9, 0.27], [0, 0.35], [0.9, 0.27]]) k.poli([[u - 0.13, -w], [u + 0.13, -w], [u + 0.13, w], [u - 0.13, w]].map(([x, y]) => [...ke(x, y), 0.12]), terang(kayu), { tebal: 1.2 });
+    return k;
+  }
+  // Hanya sisi yang menghadap penonton: di sana dinding luarnya jatuh ke bawah layar
+  const luar = Array.from({ length: T }, (_, i) => { const p = atas[(i + T - 1) % T], q = atas[(i + 1) % T]; return (q[1] - p[1]) - (q[0] - p[0]) > 0.4 * Math.hypot(q[0] - p[0], q[1] - p[1]); });
+  const mulai = luar.findIndex((v, i) => v && !luar[(i + T - 1) % T]), urut = [];
+  for (let i = -1; i <= T; i++) { const j = (mulai + i + T) % T; urut.push(j); if (i >= 0 && !luar[j]) break; }
+  const sisi = (p, q) => [...urut.map((j) => p[j]), ...urut.map((j) => q[j]).reverse()];
+  k.bidang(t2(sisi(atas, bawah)), teduh(c0, 0.12));
+  k.bidang(t2(sisi(atas, lis)), warna.kunyit, { tebal: 1 });
+  return k;
+}
 function jemuran() { // kain sasirangan dijemur, sejajar sumbu x
   const k = new Kanvas(), p = 2.6;
   for (const x of [0, p]) { k.garis([[x, 0, 0], [x, 0, 1.25]], warna.ulin, 5); k.garis([[x, 0, 0], [x, 0, 1.25]], kayu, 2.6); }
@@ -174,6 +199,8 @@ const sprite = {
   rambutan: () => pohonBuah(3, warna.bata).besar(1.3), rindang: () => pohonBuah(11).besar(1.35), karet1: () => karet(1).besar(1.3), karet2: () => karet(5).besar(1.3), karet3: () => karet(9).besar(1.3),
   kelapa1: () => kelapa(2).besar(1.2), kelapa2: () => kelapa(8).besar(1.2), pisang: () => pisang(4).besar(1.35), semak1: () => semak(1).besar(1.2), semak2: () => semak(6, warna.kunyit), semak3: () => semak(8, warna.bata),
   rumbia1: () => rumbia(2), rumbia2: () => rumbia(7), jukung: () => jukung(false), jukungDagang: () => jukung(true), jukungAyah: () => jukung(false, 'bocor'), jukungBaru: () => jukung(false, 'baru'), jemuran, tempayan,
+  // Arah 0, 1, dan 7 dicerminkan game dari 4, 3, dan 5
+  ...Object.fromEntries([2, 3, 4, 5, 6].flatMap((i) => [[`jukungBawah${i}`, () => jukungDayung(i, false)], [`jukungAtas${i}`, () => jukungDayung(i, true)]])),
   pagarX: () => pagar('x', 3), pagarY: () => pagar('y', 3), paraPara, papanNama,
 };
 module.exports = { sprite };

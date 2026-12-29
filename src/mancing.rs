@@ -264,7 +264,7 @@ mod tes {
 
     #[test]
     fn baung_lebih_banyak_waktu_malam() {
-        let hitung = |malam| (0..1000).filter(|&i| crate::barang::pilih_ikan(malam, i as f32 / 1000.0).barang == Barang::Baung).count();
+        let hitung = |malam| (0..1000).filter(|&i| crate::barang::pilih_ikan(malam, false, i as f32 / 1000.0).barang == Barang::Baung).count();
         assert!(hitung(true) > hitung(false) * 5);
     }
 }

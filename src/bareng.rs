@@ -1,6 +1,7 @@
 //! Main bareng: mengirim kabar tokoh sendiri dan menampilkan tamu.
 //! Sambungannya diurus `web/bareng.js`. Kebun, uang, dan hari tetap milik masing-masing.
 
+use crate::jukung::{Jukung, ARAH};
 use crate::lomba::{Catatan, Lomba, Peserta};
 use crate::pemain::Pemain;
 use crate::rupa::{rapikan_nama, Rupa};
@@ -24,6 +25,7 @@ struct Kabar {
     y: f32,
     h: u8, // bit 0 hadap kanan, bit 1 hadap belakang, bit 2 berjalan
     s: u8, // sapaan, 0 kalau tidak ada
+    p: u8, // haluan jukung mulai dari 1, 0 kalau di darat
     l: Vec<u32>, // lomba mancing, lihat `Lomba::kabar`
 }
 
@@ -84,6 +86,7 @@ impl Bareng {
                     y: aku.posisi.y,
                     h: aku.tanda_arah(),
                     s: self.sapa.map_or(0, |(n, _)| n as u8 + 1),
+                    p: aku.jukung.map_or(0, |j| j.nomor() as u8 + 1),
                     l: self.lomba.kabar(),
                 };
                 web::bareng_kabar(&kabar.serialize_json());
@@ -124,6 +127,7 @@ impl Bareng {
             t.sosok.lapisan = lapisan;
             t.sosok.atur_arah(o.h & 1 != 0, o.h & 2 != 0);
             t.sosok.jalan = o.h & 4 != 0;
+            t.sosok.jukung = (o.p as usize).checked_sub(1).filter(|n| *n < ARAH).map(Jukung::dari_nomor);
             // Yang selesai lebih dulu berhenti mengabari, jadi catatan terakhirnya disimpan
             if let Some(l) = Lomba::baca(&o.l) {
                 t.lomba = Some(l);
@@ -148,13 +152,13 @@ mod tes {
     fn kabar_rusak_tidak_merusak_permainan() {
         let mut b = Bareng::default();
         let teks = r#"{"nyala":true,"kode":"ABCDE","orang":[
-            {"i":"a","n":"<b>Udin</b> sangat panjang","r":[9,250,250,250,250],"x":1e9,"y":-5.0,"h":255,"s":200},
+            {"i":"a","n":"<b>Udin</b> sangat panjang","r":[9,250,250,250,250],"x":1e9,"y":-5.0,"h":255,"s":200,"p":99},
             {"i":"b"}]}"#;
         b.terima(Keadaan::deserialize_json(teks).unwrap());
         assert_eq!(b.tamu.len(), 2);
         assert_eq!(b.tamu[0].nama, "bUdinb sanga");
         assert_eq!(b.tamu[0].tujuan, vec2(32.0, 0.0));
-        assert!(b.tamu[0].sapa.is_none());
+        assert!(b.tamu[0].sapa.is_none() && b.tamu[0].sosok.jukung.is_none());
         b.terima(Keadaan::default());
         assert!(b.tamu.is_empty() && !b.nyala);
     }
