@@ -114,4 +114,4 @@ function contoh() {
   o.forEach(([a, b, c], i) => [[0, false], [1, false], [1, true]].forEach(([p, blk], j) => k.mentah(`<g transform="translate(${i * L + CX},${j * T + CY})">${LAPISAN[a](p, blk)}${kali(LAPISAN[b](p, blk), [warna.bata, warna.kunyit, '#5E8F88', '#8CA653'][i % 4])}${kali(LAPISAN[c](p, blk), i === 7 ? warna.kunyit : i > 7 && i < 10 ? '#EEE6D6' : '#5A4238')}</g>`)));
   return k.besar(3);
 }
-module.exports = { lembar, separuh, L, T, CX, CY, sprite: { orang: contoh } };
+module.exports = { lembar, separuh, LAPISAN, kali, L, T, CX, CY, sprite: { orang: contoh } };

@@ -6,6 +6,8 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 
 **[Main di browser](https://hafidzzilhamm.github.io/Desaria/)**, di HP maupun PC. Tidak perlu memasang apa pun.
 
+**[Baca studi kasusnya](https://hafidzzilhamm.github.io/Desaria/docs/studi/)**: trailer, warna, gambar dari kode, cara memancing yang diganti, dan cara kerja main bareng.
+
 | | |
 |---|---|
 | ![Kampung di siang hari](cuplikan/kampung.jpg) | ![Memancing dengan mengetuk bulatan](cuplikan/mancing.gif) |

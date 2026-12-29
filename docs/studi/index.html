@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Studi kasus DESARIA</title>
+<meta name="description" content="Bagaimana game kampung tepi sungai DESARIA dirancang dan diprogram: warna, gambar dari kode, cara memancing, dan main bareng.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="Studi kasus DESARIA">
+<meta property="og:description" content="Warna, gambar dari kode, cara memancing yang diganti, dan main bareng tanpa server game.">
+<meta property="og:image" content="https://hafidzzilhamm.github.io/Desaria/docs/pratinjau.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#4A2F24">
+<link rel="icon" href="../ikon.png">
+<style>
+@font-face { font-family: Averia; src: url(../huruf.ttf); font-display: swap; }
+:root { color-scheme: light; --kunyit: #E3A32B; --bata: #B5532F; --ulin: #4A2F24; --daun: #6F8A3C; --sungai: #3F7470; --beras: #F4E6C8; --terang: #FFF6E0; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--beras); color: var(--ulin); font: 17px/1.55 Averia, Georgia, serif; overflow-x: clip; }
+html[lang=id] [lang=en], html[lang=en] [lang=id] { display: none; }
+img, video { display: block; max-width: 100%; height: auto; }
+h1, h2, h3, p, figure, ol { margin: 0; }
+h2 { font-size: clamp(29px, 4.4vw, 50px); line-height: 1.08; max-width: 19em; text-wrap: balance; }
+h3 { font-size: 21px; line-height: 1.25; }
+p { max-width: 62ch; }
+p + p { margin-top: .8em; }
+a { color: inherit; }
+code { font: .88em/1.5 ui-monospace, Menlo, Consolas, monospace; }
+:focus-visible { outline: 3px solid var(--kunyit); outline-offset: 3px; }
+.pita { padding: clamp(44px, 7vw, 100px) max(5vw, 18px); }
+.pita > * { max-width: 1180px; margin-inline: auto; }
+.dua { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 60px); align-items: center; }
+.gelap { background: var(--ulin); color: var(--terang); }
+.air { background: #2C5653; color: var(--terang); }
+.kuning { background: var(--kunyit); }
+.catatan { font-size: 15px; }
+
+/* Papan dan tombol memakai bentuk yang sama dengan di dalam game */
+.papan { background: var(--beras); color: var(--ulin); border: 3px solid var(--ulin); border-bottom-width: 7px; box-shadow: inset 0 -5px var(--kunyit); }
+.tombol { display: inline-block; min-height: 46px; padding: 10px 18px; font: 17px/1.3 Averia, Georgia, serif; color: var(--ulin); background: var(--terang); border: 3px solid var(--ulin); border-bottom-width: 6px; border-radius: 0; text-decoration: none; cursor: pointer; }
+.tombol.utama, .tombol[aria-pressed=true] { background: var(--kunyit); }
+.tombol:active { translate: 0 2px; }
+.air .tombol, .gelap .tombol { border-color: #2A1A13; }
+.baris { display: flex; flex-wrap: wrap; gap: 10px; }
+
+header { position: relative; background: var(--sungai); }
+header > img { width: 100%; height: min(92vh, 49vw); min-height: 540px; object-fit: cover; object-position: 60% 40%; }
+header .papan { position: absolute; left: max(5vw, 18px); bottom: clamp(20px, 5vw, 64px); width: min(500px, 90vw); padding: 22px 24px 28px; }
+header h1 img { width: min(330px, 100%); }
+header p { margin: 12px 0 18px; font-size: 19px; line-height: 1.45; }
+#bahasa { position: absolute; top: 16px; right: max(5vw, 18px); }
+
+#trailer .dua { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+video { width: 100%; aspect-ratio: 16 / 9; background: #1A110D; border: 3px solid #2A1A13; }
+
+.warna { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.warna figure { padding: 26px 16px 22px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.warna img { width: min(100%, 132px); }
+.warna b { display: block; font-size: 22px; line-height: 1.2; }
+.warna figcaption { font-size: 15px; line-height: 1.4; }
+.warna .t { color: var(--terang); }
+
+#rumah { width: 100%; height: auto; display: block; overflow: visible; }
+.gambar { min-height: 200px; }
+input[type=range] { width: 100%; height: 44px; margin: 6px 0 0; accent-color: var(--bata); cursor: pointer; }
+.kode { overflow-x: auto; margin: 20px 0 0; padding: 14px 16px; background: var(--ulin); color: var(--terang); font: 14px/1.65 ui-monospace, Menlo, Consolas, monospace; }
+.lapisan { margin-top: clamp(40px, 6vw, 80px); }
+.lapisan img { width: min(100%, 520px); margin-inline: auto; }
+
+#panggung { position: relative; aspect-ratio: 25 / 16; min-height: 330px; width: 100%; overflow: hidden; border: 3px solid #1D3A38; background: url(titian.jpg) 50% / cover; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#panggung button.bulat { position: absolute; padding: 0; border: 3px solid var(--ulin); border-radius: 50%; background: var(--beras); color: var(--ulin); font: 30px/1 Averia, serif; translate: -50% -50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#panggung .giliran { background: var(--kunyit) !important; }
+#panggung .kini { background: #A3D14F !important; }
+#panggung .cincin { position: absolute; border: 4px solid var(--beras); border-radius: 50%; outline: 2px solid var(--ulin); translate: -50% -50%; pointer-events: none; }
+#panggung .nilai { position: absolute; translate: -50% -50%; padding: 3px 12px; pointer-events: none; }
+#mulai { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgb(28 50 48 / .55); text-align: center; padding: 20px; }
+#mulai[hidden] { display: none; }
+#hasil { margin: 0; padding: 8px 18px 13px; font-size: 20px; }
+#hasil:empty { display: none; }
+#nyawa { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; padding: 8px 12px 13px; }
+#nyawa i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ulin); background: linear-gradient(var(--bata) 50%, var(--terang) 50%); }
+#nyawa i.hilang { opacity: .2; }
+#mancing .dua { align-items: start; margin-top: clamp(24px, 4vw, 48px); grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+#mancing .baris { margin: 14px 0 12px; }
+.tahap { list-style: none; padding: 0; display: grid; gap: 22px; }
+.tahap img { width: min(100%, 300px); margin-top: 10px; border: 3px solid #1D3A38; }
+.angka { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 16px; }
+.angka th { font-weight: normal; text-align: left; padding: 8px 8px 8px 0; }
+.angka td { text-align: right; padding: 8px 0 8px 10px; white-space: nowrap; }
+.angka tr + tr { border-top: 1px solid rgb(255 246 224 / .35); }
+.angka td:last-child { font-size: 21px; }
+
+.langkah { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); margin-block: clamp(26px, 4vw, 50px); }
+.langkah svg { display: block; width: 100%; height: auto; background: var(--terang); border: 3px solid var(--ulin); margin-bottom: 14px; }
+.langkah text { font: 15px Averia, serif; fill: var(--ulin); text-anchor: middle; }
+.kirim { gap: 14px 48px; align-items: start; }
+.kirim p { margin: 0; }
+@media (min-width: 861px) { .menempel { position: sticky; top: 24px; } }
+
+footer { position: relative; background: #24403D; color: var(--terang); }
+footer > img { width: 100%; height: clamp(520px, 49vw, 860px); object-fit: cover; object-position: 50% 45%; }
+footer .papan { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(520px, 90vw); padding: 26px 26px 32px; text-align: center; }
+footer h2 { font-size: clamp(28px, 4vw, 40px); }
+footer p { margin: 12px auto 18px; }
+footer .baris { justify-content: center; }
+
+@media (max-width: 860px) {
+  .dua, #trailer .dua, #mancing .dua, .langkah { grid-template-columns: minmax(0, 1fr); }
+  .warna { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  header > img { height: 300px; min-height: 0; }
+  header .papan { position: relative; left: auto; bottom: auto; width: auto; margin: -56px 18px 0; }
+  header { padding-bottom: 30px; }
+  .langkah figure { max-width: 460px; }
+}
+@media (max-width: 460px) { .warna { grid-template-columns: repeat(2, minmax(0, 1fr)); } #panggung { aspect-ratio: 4 / 5; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="kampung.jpg" width="2000" height="978" alt="Kampung DESARIA dilihat miring dari atas: sungai, titian, jukung, rumah panggung, dan warung">
+  <button class="tombol" id="bahasa" type="button"><span lang="id">English</span><span lang="en">Bahasa Indonesia</span></button>
+  <div class="papan">
+    <h1><img src="../logo.svg" alt="DESARIA"></h1>
+    <p><span lang="id">Game tentang pulang ke kampung tepi sungai di Kalimantan Selatan. Memancing, berkebun, dan melunasi utang Abah. Jalan di browser HP dan PC.</span><span lang="en">A game about going home to a river village in South Kalimantan, Indonesia. Fish, plant, and pay off your father's debt. It runs in the browser on phones and PCs.</span></p>
+    <div class="baris">
+      <a class="tombol utama" href="../"><span lang="id">Main sekarang</span><span lang="en">Play now</span></a>
+      <a class="tombol" href="#trailer"><span lang="id">Lihat trailer</span><span lang="en">Watch the trailer</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="pita gelap" id="trailer">
+  <div class="dua">
+    <video controls playsinline preload="none" poster="trailer.jpg" width="1280" height="720"><source src="trailer.mp4" type="video/mp4"></video>
+    <div>
+      <h2><span lang="id">Dua sahabat, satu utang, lima belas tahun diam</span><span lang="en">Two friends, one debt, fifteen years of silence</span></h2>
+      <p style="margin-top:16px"><span lang="id">Ceritanya memakai kampung Banjar: jukung, titian, pasar terapung, sasirangan, dan rumah Bubungan Tinggi. Dialognya campuran bahasa Indonesia dan Banjar, dan bisa diganti ke bahasa Inggris.</span><span lang="en">The story is set in a Banjar village, with jukung boats, wooden jetties, a floating market, sasirangan cloth, and a Bubungan Tinggi house. The dialogue mixes Indonesian and Banjar, and can be switched to English.</span></p>
+      <p><span lang="id">Trailernya direkam dari gamenya sendiri, bingkai demi bingkai.</span><span lang="en">The trailer was recorded from the game itself, frame by frame. Its captions are in Indonesian.</span></p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="judul-warna">
+  <div class="pita">
+    <div class="dua">
+      <h2 id="judul-warna"><span lang="id">Enam warna, semuanya ada di kampung</span><span lang="en">Six colours, all found in the village</span></h2>
+      <p><span lang="id">Cahayanya selalu datang dari kiri. Sisi yang kena matahari dicampur kuning, sisi yang teduh dicampur hijau tua. Campurannya dihitung oleh kode, jadi semua bangunan kelihatan berada di sore yang sama.</span><span lang="en">Light always comes from the left. Sunlit sides are mixed with yellow, shaded sides with dark green. Code works out the mix, so every building looks like it stands in the same afternoon.</span></p>
+    </div>
+  </div>
+  <div class="warna">
+    <figure style="background:#E3A32B"><img src="kunyit.svg" alt=""><figcaption><b>Kunyit</b><span lang="en">Turmeric<br></span><code>#E3A32B</code><br><span lang="id">Tombol dan lis jukung</span><span lang="en">Buttons and boat trim</span></figcaption></figure>
+    <figure style="background:#B5532F" class="t"><img src="bata.svg" alt=""><figcaption><b>Bata</b><span lang="en">Brick<br></span><code>#B5532F</code><br><span lang="id">Harga dan tenda warung</span><span lang="en">Prices and shop awning</span></figcaption></figure>
+    <figure style="background:#4A2F24" class="t"><img src="ulin.svg" alt=""><figcaption><b>Ulin</b><span lang="en">Ironwood<br></span><code>#4A2F24</code><br><span lang="id">Semua garis dan tulisan</span><span lang="en">Every outline and letter</span></figcaption></figure>
+    <figure style="background:#6F8A3C" class="t"><img src="daun.svg" alt=""><figcaption><b>Daun</b><span lang="en">Leaf<br></span><code>#6F8A3C</code><br><span lang="id">Rumput dan batang energi</span><span lang="en">Grass and the energy bar</span></figcaption></figure>
+    <figure style="background:#3F7470" class="t"><img src="sungai.svg" alt=""><figcaption><b>Sungai</b><span lang="en">River<br></span><code>#3F7470</code><br><span lang="id">Air dan batang tarikan</span><span lang="en">Water and the reeling bar</span></figcaption></figure>
+    <figure style="background:#F4E6C8"><img src="beras.svg" alt=""><figcaption><b>Beras</b><span lang="en">Rice<br></span><code>#F4E6C8</code><br><span lang="id">Papan tempat membaca</span><span lang="en">Panels you read from</span></figcaption></figure>
+  </div>
+</section>
+
+<section class="pita">
+  <div class="dua">
+    <div class="gambar" id="tempat-rumah"><img src="rumah.svg" alt="Rumah Abah" width="411" height="313" style="width:100%;height:auto"></div>
+    <div>
+      <h2><span lang="id">Rumah ini ditulis, bukan digambar</span><span lang="en">This house was written, not drawn</span></h2>
+      <p style="margin-top:16px"><span lang="id">Semua gambar di game dibuat dari kode JavaScript yang menghasilkan SVG. Geser untuk melihat rumah Abah disusun satu bentuk demi satu bentuk.</span><span lang="en">Every picture in the game comes from JavaScript that outputs SVG. Drag to see Abah's house built up one shape at a time.</span></p>
+      <label for="geser" style="display:block;margin-top:18px"><span lang="id">Bentuk ke-</span><span lang="en">Shape </span><output id="ke" for="geser">321</output> <span lang="id">dari</span><span lang="en">of</span> <span id="banyak">321</span></label>
+      <input id="geser" type="range" min="1" max="321" value="321">
+      <pre class="kode" tabindex="0">rumah({
+  l: 4, d: 4,
+  cat: '#5F9488', daun: warna.kunyit,
+  atap: '#9A5638',
+  emper: true, pot: true, lis: true,
+})</pre>
+      <p class="catatan" style="margin-top:12px"><span lang="id">Waktu pemain memperbaiki rumahnya, yang berubah hanya isian itu: atap baru, lalu cat, emper, dan pot, lalu lis ukiran.</span><span lang="en">When the player repairs the house, only those values change: a new roof, then paint, a porch, and flower pots, then carved trim.</span></p>
+    </div>
+  </div>
+  <div class="dua lapisan">
+    <div>
+      <h3><span lang="id">Baju dan rambut disimpan tanpa warna</span><span lang="en">Clothes and hair are stored without colour</span></h3>
+      <p style="margin-top:10px"><span lang="id">Warnanya baru diberikan waktu bermain. Satu lembar gambar cukup untuk semua gabungan yang bisa dipilih pemain, dan untuk semua warga kampung.</span><span lang="en">Colour is added while you play. One sheet of drawings covers every combination a player can choose, and all the villagers too.</span></p>
+    </div>
+    <img src="lapisan.svg" width="192" height="78" alt="Baju abu-abu, rambut abu-abu, lalu dua tokoh jadi dengan warna berbeda">
+  </div>
+</section>
+
+<section class="pita air" id="mancing">
+  <h2><span lang="id">Cara memancing ini versi keempat</span><span lang="en">Fishing is on its fourth version</span></h2>
+  <div class="dua">
+    <div class="menempel">
+      <div id="panggung">
+        <div id="nyawa" class="papan" aria-hidden="true"></div>
+        <div id="mulai">
+          <p id="hasil" class="papan" role="status"></p>
+          <button class="tombol utama" type="button" id="tarik"><span lang="id">Tarik haruan</span><span lang="en">Reel in a haruan</span></button>
+        </div>
+      </div>
+      <div class="baris" id="versi">
+        <button class="tombol" type="button" data-v="3" aria-pressed="false"><span lang="id">Versi ketiga</span><span lang="en">Third version</span></button>
+        <button class="tombol" type="button" data-v="4" aria-pressed="true"><span lang="id">Versi sekarang</span><span lang="en">Current version</span></button>
+      </div>
+      <p class="catatan"><span lang="id">Ketuk tiap bulatan waktu cincinnya menyentuh tepi. Aturan dan angkanya disalin dari game.</span><span lang="en">Tap each circle when the ring reaches its edge. The rules and numbers are copied from the game.</span></p>
+    </div>
+    <ol class="tahap">
+      <li><h3><span lang="id">Menahan tombol, terlalu gampang</span><span lang="en">Hold to reel, too easy</span></h3>
+        <p><span lang="id">Tahan untuk menarik, lepas sebelum senarnya putus. Waktu dicoba, kurang ada tantangannya.</span><span lang="en">Hold to pull, let go before the line snaps. When tested, it was no challenge.</span></p></li>
+      <li><h3><span lang="id">Ikannya dibuat lebih galak, jadi susah</span><span lang="en">Fiercer fish, too hard</span></h3>
+        <p><span lang="id">Tegangan naik lebih cepat dan waktu menyentak dipotong dari 0,95 jadi 0,7 detik. Masalahnya ternyata bukan angkanya. Mata harus membaca dua batang sekaligus, dan keduanya jauh dari ikannya.</span><span lang="en">Tension rose faster and the time to strike dropped from 0.95 to 0.7 seconds. The numbers weren't the real problem. You had to read two bars at once, and both sat far from the fish.</span></p>
+        <img src="dulu.jpg" width="640" height="641" loading="lazy" alt="Versi lama: dua batang bertulisan Senar dan Ikan di bawah layar"></li>
+      <li><h3><span lang="id">Mengetuk bulatan</span><span lang="en">Tapping circles</span></h3>
+        <p><span lang="id">Mekaniknya diganti jadi irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat. Sudah enak, tapi di layar HP bulatannya masih kekecilan.</span><span lang="en">The mechanic became a rhythm. Stronger fish have more circles, closer together. It felt good, but the circles were still too small on a phone.</span></p></li>
+      <li><h3><span lang="id">Bulatan lebih besar, hijau berarti sekarang</span><span lang="en">Bigger circles, green means now</span></h3>
+        <table class="angka">
+          <tr><th><span lang="id">Jari-jari bulatan</span><span lang="en">Circle radius</span></th><td>35</td><td>50</td></tr>
+          <tr><th><span lang="id">Batas ketukan pas</span><span lang="en">Window for a perfect tap</span></th><td>&plusmn;<span lang="id">0,13 dtk</span><span lang="en">0.13 s</span></td><td>&plusmn;<span lang="id">0,2 dtk</span><span lang="en">0.2 s</span></td></tr>
+          <tr><th><span lang="id">Boleh meleset sebelum lepas</span><span lang="en">Misses before it escapes</span></th><td>3</td><td>4</td></tr>
+        </table></li>
+    </ol>
+  </div>
+</section>
+
+<section class="pita kuning">
+  <h2><span lang="id">Main bareng tanpa menyewa server game</span><span lang="en">Playing together without renting a game server</span></h2>
+  <div class="langkah" id="langkah"></div>
+  <div class="dua kirim">
+    <p><span lang="id">Tiap pemain mengirim nama, tampilan, letak, dan sapaannya sekitar delapan kali per detik. Kebun, uang, dan hari tetap milik masing-masing, jadi temanmu tidak bisa merusak simpananmu.</span><span lang="en">Each player sends their name, look, position, and greetings about eight times a second. Gardens, money, and days stay on each player's own device, so a friend can't damage your save.</span></p>
+    <p><span lang="id">Lomba mancing juga tidak punya wasit. Semua orang mengirim ikan terberatnya, lalu tiap perangkat menyusun peringkat dengan aturan yang sama.</span><span lang="en">The fishing contest has no referee either. Everyone sends their heaviest fish, and each device ranks them by the same rule.</span></p>
+  </div>
+</section>
+
+<section class="pita">
+  <div class="dua">
+    <h2><span lang="id">Tesnya memainkan ceritanya sampai tamat</span><span lang="en">The tests play the story to its end</span></h2>
+    <div>
+      <p><span lang="id">Gamenya ditulis dengan Rust dan Macroquad, lalu dirakit jadi WebAssembly. Sebelum dirilis, 45 tes dijalankan. Salah satunya menyelesaikan 28 langkah cerita dari awal, yang lain menarik tiap jenis ikan ratusan kali untuk mengukur susahnya.</span><span lang="en">The game is written in Rust with Macroquad and compiled to WebAssembly. 45 tests run before a release. One plays all 28 story steps from the start, another reels in every kind of fish hundreds of times to measure how hard it is.</span></p>
+      <p><span lang="id">Musik dan suaranya juga dihitung oleh kode, dari petikan senar sampai jangkrik.</span><span lang="en">The music and sounds are computed by code too, from plucked strings to crickets.</span></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <img src="malam.jpg" width="1800" height="880" loading="lazy" alt="Kampung di malam hari, lampu rumah dan warung menyala">
+  <div class="papan">
+    <h2><span lang="id">Warungnya buka sampai jam 21.00</span><span lang="en">The warung is open until 21:00</span></h2>
+    <p><span lang="id">Dirancang dan diprogram oleh hafidzzilhamm.</span><span lang="en">Designed and programmed by hafidzzilhamm.</span></p>
+    <div class="baris">
+      <a class="tombol utama" href="../"><span lang="id">Main sekarang</span><span lang="en">Play now</span></a>
+      <a class="tombol" href="https://github.com/hafidzzilhamm/Desaria"><span lang="id">Kode sumber</span><span lang="en">Source code</span></a>
+    </div>
+  </div>
+</footer>
+<script src="studi.js"></script>
+</body>
+</html>
