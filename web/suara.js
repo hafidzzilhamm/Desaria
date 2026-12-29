@@ -32,25 +32,20 @@
     jalurMusik = jalur(pilihan === 0 ? 1 : 0, utama);
     for (const n of [...BUNYI, ...ALAM]) muat(n + '.wav').then((b) => { rekaman[n] = b; }).catch(() => {});
 
-    // Suara sungai: desis yang disaring, kerasnya naik turun pelan
-    const panjang = ctx.sampleRate * 4, b = ctx.createBuffer(1, panjang, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0, a = 0; i < panjang; i++) { a = a * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = a * 6; }
-    for (let i = 0; i < 4000; i++) d[i] = d[i] * (i / 4000) + d[panjang - 4000 + i] * (1 - i / 4000);
-    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = 4 - 4000 / ctx.sampleRate;
-    const saring = ctx.createBiquadFilter(); saring.type = 'bandpass'; saring.frequency.value = 520; saring.Q.value = 0.5;
-    const ombak = ctx.createOscillator(), dalam = ctx.createGain(); ombak.frequency.value = 0.23; dalam.gain.value = 170;
-    ombak.connect(dalam).connect(saring.frequency); ombak.start();
-    air = jalur(0, utama);
-    s.connect(saring).connect(air); s.start();
+    air = berulang('sungai');
+    hujan = berulang('hujan');
+  }
 
-    // Hujan: desis yang lebih tajam, ditambah tik-tik tetesnya
-    const bh = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), h = bh.getChannelData(0);
-    for (let i = 0; i < h.length; i++) h[i] = (Math.random() * 2 - 1) * (Math.random() < 0.004 ? 1 : 0.22);
-    const sh = ctx.createBufferSource(); sh.buffer = bh; sh.loop = true;
-    const tinggi = ctx.createBiquadFilter(), rendah = ctx.createBiquadFilter();
-    tinggi.type = 'highpass'; tinggi.frequency.value = 500; rendah.type = 'lowpass'; rendah.frequency.value = 5200;
-    hujan = jalur(0, utama);
-    sh.connect(tinggi).connect(rendah).connect(hujan); sh.start();
+  // Rekaman 16 detik yang ujungnya menyambung ke awal, ditambah 2 detik cadangan.
+  // Titik ulangnya diambil di tengah supaya jeda di ujung berkas mp3 tidak ikut terputar.
+  function berulang(nama) {
+    const g = jalur(0, utama);
+    muat(nama + '.mp3').then((b) => {
+      const s = ctx.createBufferSource();
+      s.buffer = b; s.loop = true; s.loopStart = 0.5; s.loopEnd = 16.5;
+      s.connect(g); s.start(0, 0.5);
+    }).catch(() => {});
+    return g;
   }
 
   function putar(nama, nada = 1, keras = 1, geser = 0) {
@@ -97,10 +92,10 @@
 
   function aturAlam() {
     if (suasana.hujan > 0.5) { // burung dan jangkrik berteduh, sesekali guntur di kejauhan
-      if (!jedaGuntur) jedaGuntur = ctx.currentTime + 4 + Math.random() * 6;
+      if (!jedaGuntur) jedaGuntur = ctx.currentTime + 12 + Math.random() * 15;
       if (ctx.currentTime > jedaGuntur) {
-        putar('guntur', 0.8 + Math.random() * 0.35, 0.35 + Math.random() * 0.35, Math.random() * 1.2 - 0.6);
-        jedaGuntur = ctx.currentTime + 14 + Math.random() * 18;
+        putar('guntur', 0.7 + Math.random() * 0.25, 0.12 + Math.random() * 0.13, Math.random() * 1.2 - 0.6);
+        jedaGuntur = ctx.currentTime + 25 + Math.random() * 30;
       }
       return;
     }
@@ -127,8 +122,9 @@
     suasana(dekatAir, malam, lebat, musik) {
       suasana = { air: dekatAir, malam, hujan: lebat, musik };
       if (!ctx || ctx.state !== 'running') return;
-      air.gain.setTargetAtTime(dekatAir * dekatAir * 0.32, ctx.currentTime, 0.6);
-      hujan.gain.setTargetAtTime(lebat * 0.5, ctx.currentTime, 0.8);
+      // Sungai cuma terdengar di dekat tepinya
+      air.gain.setTargetAtTime(Math.max(0, dekatAir * 2 - 1) ** 1.5 * 0.22, ctx.currentTime, 0.6);
+      hujan.gain.setTargetAtTime(lebat * 0.26, ctx.currentTime, 1.6);
       aturLagu();
       aturAlam();
     },

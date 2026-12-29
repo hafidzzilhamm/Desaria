@@ -228,6 +228,59 @@ def kodok():
     return ruang(sambung((0, saring(y, 120, 1400), 1), (0.3, saring(y, 120, 1400), 0.7)), 0.6, 0.3)
 
 
+def sebar(n, butir, rapat, r):
+    """Menaruh banyak bunyi pendek di waktu acak. Ujungnya menyambung ke awal, jadi bisa diputar berulang."""
+    y = np.zeros(n)
+    for i in r.integers(0, n, int(rapat * n / SR)):
+        b = butir()
+        ujung = (i + np.arange(len(b))) % n
+        y[ujung] += b
+    return y
+
+
+def tetes(r, f, lama, naik):
+    """Satu gelembung atau tetes: nada pendek yang sedikit naik."""
+    t = waktu(lama)
+    y = np.sin(2 * np.pi * np.cumsum(f * (1 + naik * t / lama)) / SR) * np.exp(-t * 5 / lama)
+    y[:60] *= np.linspace(0, 1, 60)
+    return y * r.uniform(0.15, 1) ** 2
+
+
+def alun(n, r, dalam, putaran=(1, 2, 3, 5)):
+    """Naik turun pelan yang pas berulang."""
+    t = np.arange(n) / n
+    return 1 + dalam * sum(np.sin(2 * np.pi * (k * t + r.uniform())) for k in putaran) / len(putaran)
+
+
+def hujan_lembut(lama=16):
+    """Hujan dari balik jendela: desisnya hangat, tetesnya halus, tidak ada nada tajam. Dua telinga dibuat beda."""
+    r = np.random.default_rng(11)
+    n = lama * SR
+    f = np.fft.rfftfreq(n, 1 / SR)
+    lengkung = 1 / np.sqrt(1 + (f / 420) ** 2) / (1 + (f / 3800) ** 4) * (1 - 1 / (1 + (f / 140) ** 4))
+    atap = sebar(n, lambda: tetes(r, r.uniform(260, 520), r.uniform(0.03, 0.06), 0.1), 5, r)
+    kanal = []
+    for _ in range(2):
+        alas = np.fft.irfft(np.fft.rfft(r.normal(size=n)) * lengkung, n)
+        alas = alas / alas.std() * alun(n, r, 0.12)
+        halus = sebar(n, lambda: tetes(r, r.uniform(700, 1900), r.uniform(0.008, 0.02), 0), 55, r)
+        kanal.append(saring(alas + 3.5 * halus + 3.5 * atap, 100, 4600))
+    return np.stack(kanal, 1)
+
+
+def sungai(lama=16):
+    """Gemericik di kaki titian: gelembung kecil dan riak rendah, tanpa desis."""
+    r = np.random.default_rng(12)
+    n = lama * SR
+    gelombang = np.clip(alun(n, r, 1.6), 0.05, None)
+    kanal = []
+    kecil = sebar(n, lambda: tetes(r, r.uniform(380, 950), r.uniform(0.03, 0.08), r.uniform(0.1, 0.5)), 9, r)
+    for _ in range(2):
+        besar = sebar(n, lambda: tetes(r, r.uniform(190, 380), r.uniform(0.07, 0.15), r.uniform(0.1, 0.4)), 2.5, r)
+        kanal.append(saring((kecil + 1.3 * besar) * gelombang, 120, 1800))
+    return np.stack(kanal, 1)
+
+
 p = lambda nada, lama=1.2, cerah=0.5: panting(hz(nada), lama, cerah)
 # nama: (bunyi, puncak)
 BUNYI = {
@@ -261,10 +314,16 @@ BUNYI = {
 
 def tulis(berkas, y, sr):
     with wave.open(berkas, 'wb') as w:
-        w.setnchannels(1)
+        w.setnchannels(1 if y.ndim == 1 else 2)
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes((np.clip(y, -1, 1) * 32767).astype('<i2').tobytes())
+
+
+def tulis_mp3(nama, y, laju):
+    with tempfile.NamedTemporaryFile(suffix='.wav') as f:
+        tulis(f.name, y, SR)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-b:a', laju, os.path.join(TUJUAN, nama + '.mp3')], check=True)
 
 
 def main():
@@ -277,10 +336,11 @@ def main():
     for nama, y in [('kampung', lagu_kampung()), ('malam', lagu_malam())]:
         y = saring(y, 35, 12000)
         y = np.tanh(y / np.abs(y).max() * 1.5) / np.tanh(1.5) * 0.8
-        y = pudar(y, 0.01, 1.5)
-        with tempfile.NamedTemporaryFile(suffix='.wav') as f:
-            tulis(f.name, y, SR)
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-ac', '1', '-b:a', '72k', os.path.join(TUJUAN, nama + '.mp3')], check=True)
+        tulis_mp3(nama, pudar(y, 0.01, 1.5), '72k')
+    # Diputar berulang tanpa henti. Dilebihkan 2 detik karena mp3 menambah jeda di ujungnya
+    for nama, y in [('hujan', hujan_lembut()), ('sungai', sungai())]:
+        y = np.concatenate([y, y[:2 * SR]])
+        tulis_mp3(nama, y / np.abs(y).max() * 0.8, '80k')
 
 
 main()
