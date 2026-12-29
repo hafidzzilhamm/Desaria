@@ -52,7 +52,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 
 ## Pembuat
 
-**[hafidzzilhamm](https://github.com/hafidzzilhamm)**, desainer dan programer
+**[Hafidz](https://github.com/hafidzzilhamm)**, desainer dan programer
 
 ## Cara dibuat
 

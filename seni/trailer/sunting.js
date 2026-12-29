@@ -94,7 +94,7 @@ function halaman({ susunan, lapisan, logo }) {
       const m = (awal) => halus((b - awal) / 1.6);
       tulis('Main gratis di browser, di HP atau PC', L / 2, 720 + 14 * (1 - m(107)), 56, m(107));
       const a = m(108.5); if (a > 0) { c.globalAlpha = a; c.font = '46px Averia'; const isi = 'hafidzzilhamm.github.io/Desaria', l = c.measureText(isi).width + 96; kotak(L / 2 - l / 2, 800, l, 96); c.fillStyle = ULIN; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(isi, L / 2, 844); c.globalAlpha = 1; }
-      tulis('Dibuat oleh hafidzzilhamm', L / 2, 990, 34, m(110));
+      tulis('Dibuat oleh Hafidz', L / 2, 990, 34, m(110));
     }
     // Pita hitam atas bawah seperti film, terbuka waktu permainannya mulai
     const pita = PITA * Math.max(1 - halus((b - 28) / 0.9), halus((b - 76) / 1.2) * (1 - halus((b - 96) / 0.6)));
