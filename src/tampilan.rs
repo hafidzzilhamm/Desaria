@@ -1,9 +1,9 @@
 //! Papan, tombol, dan tulisan di atas permainan.
 
 use crate::bareng::{Bareng, SAPAAN};
-use crate::barang::{tulis_berat, Barang, Ikan, IKAN, SEMUA};
+use crate::barang::{singkat_berat, tulis_berat, Barang, Ikan, IKAN, SEMUA};
 use crate::cerita::{BAB, LANGKAH, PERMINTAAN};
-use crate::dunia::{Dunia, Isi, Minta, DAGANGAN, PERBAIKAN, TANAMAN};
+use crate::dunia::{Dunia, Isi, Kabar, Minta, DAGANGAN, PERBAIKAN, TANAMAN};
 use crate::efek::lenting;
 use crate::gambar::{tekstur, Atlas};
 use crate::mancing::{Nilai, Tarikan, WAKTU_GIGIT};
@@ -533,9 +533,14 @@ impl Tampilan {
             self.tulis(if pasar { "Besok pagi datang lagi." } else { "Bawa ikan atau hasil kebun ke sini." }, c.x, c.y + 14.0 * s, 14.0 * s, 0.5, ULIN);
         } else {
             for (c, &b) in k.sel.iter().zip(&jual) {
-                kotak(*c, b.gambar(), b.nama(), b.harga_di(pasar), Some(d.punya(b)), false);
+                // Ikan dijual satu-satu mulai dari yang paling berat
+                let nama = match d.berat(b).last() {
+                    Some(&g) => format!("{} {}", b.nama(), singkat_berat(g)),
+                    None => b.nama().to_string(),
+                };
+                kotak(*c, b.gambar(), &nama, d.harga_jual(b, 1, pasar), Some(d.punya(b)), false);
             }
-            let total = jual.iter().map(|&b| b.harga_di(pasar) * d.punya(b)).sum();
+            let total = jual.iter().map(|&b| d.harga_jual(b, u32::MAX, pasar)).sum();
             self.tombol(k.semua, &format!("Jual semua {}", rupiah(total)), 13.0 * s, true);
         }
     }
@@ -820,6 +825,20 @@ impl Tampilan {
         self.tuts("E", k, sentuh);
     }
 
+    /// Di kaki tanaman: sisa detiknya, atau gambar pekerjaan yang harus dilakukan.
+    /// `p` di layar, `z` perbesaran kamera.
+    pub fn kabar_tanaman(&self, p: Vec2, kabar: Kabar, z: f32, atlas: &Atlas) {
+        let naik = vec2(0.0, (get_time() as f32 * 3.0).sin() * 1.5 * z);
+        let Kabar::Tumbuh(detik) = kabar else {
+            let ikon = if kabar == Kabar::Siap { "bakul" } else { "gembor" };
+            return atlas.gambar(ikon, p - naik, 0.5 * z, WHITE);
+        };
+        let huruf = (11.5 * z).max(11.0);
+        let l = self.lebar("00", huruf) + 5.0;
+        draw_rectangle(p.x - l / 2.0, p.y - huruf * 0.62, l, huruf * 1.24, alfa(ULIN, 0.88));
+        self.tulis(&detik.to_string(), p.x, p.y, huruf, 0.5, BERAS);
+    }
+
     pub fn pilihan_bibit(&self, d: &Dunia, atlas: &Atlas, sentuh: bool) {
         let k = tombol_bibit();
         let bibit = TANAMAN[d.bibit].bibit;
@@ -924,7 +943,7 @@ impl Tampilan {
         let (l, t, s) = (screen_width(), screen_height(), skala());
         draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.35 * (umur * 5.0).min(1.0)));
         let besar = lenting(umur / 0.28);
-        let k = Rect::new(l / 2.0 - 130.0 * s, t / 2.0 - 112.0 * s * besar, 260.0 * s, 214.0 * s * besar);
+        let k = Rect::new(l / 2.0 - 130.0 * s, t / 2.0 - 122.0 * s * besar, 260.0 * s, 234.0 * s * besar);
         self.papan(k, 1.0);
         if umur < 0.2 {
             return;
@@ -943,9 +962,12 @@ impl Tampilan {
         if ikan.barang == Barang::Sandal {
             return self.tulis("Punya siapa, nah?", l / 2.0, k.y + 156.0 * s, 15.0 * s, 0.5, ULIN);
         }
-        self.tulis(&tulis_berat(ikan.berat(panjang)), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);
+        let gram = ikan.berat(panjang);
+        self.tulis(&tulis_berat(gram), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);
+        let harga = format!("Harga di warung {}", rupiah(ikan.harga(gram.round() as u32)));
+        self.tulis(&harga, l / 2.0, k.y + 184.0 * s, 15.0 * s, 0.5, ULIN);
         let catatan = if rekor { ", paling berat sejauh ini" } else if pas { ", semua ketukan pas" } else { "" };
-        self.tulis(&format!("Panjang {panjang:.0} cm{catatan}"), l / 2.0, k.y + 186.0 * s, 13.0 * s, 0.5, ULIN);
+        self.tulis(&format!("Panjang {panjang:.0} cm{catatan}"), l / 2.0, k.y + 208.0 * s, 13.0 * s, 0.5, ULIN);
     }
 
     pub fn bakul(&self, d: &Dunia, atlas: &Atlas) {
@@ -963,7 +985,11 @@ impl Tampilan {
             let p = vec2(k.x + 8.0 + (i % kolom) as f32 * sel.x, k.y + 44.0 * s + (i / kolom) as f32 * sel.y);
             let tengah = p + vec2(sel.x / 2.0, sel.y * 0.36);
             atlas.gambar(b.gambar(), tengah, 1.15 * s, WHITE);
-            self.tulis(b.nama(), tengah.x, p.y + sel.y * 0.76, 12.0 * s, 0.5, ULIN);
+            let nama = match d.berat(b).iter().sum::<u32>() {
+                0 => b.nama().to_string(),
+                gram => format!("{} {}", b.nama(), singkat_berat(gram)),
+            };
+            self.tulis(&nama, tengah.x, p.y + sel.y * 0.76, 12.0 * s, 0.5, ULIN);
             self.tulis(&d.punya(b).to_string(), p.x + sel.x - 12.0, p.y + sel.y * 0.55, 17.0 * s, 1.0, BATA);
         }
     }

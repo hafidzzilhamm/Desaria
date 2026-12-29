@@ -1,9 +1,9 @@
 //! Alur permainan: apa yang terjadi di tiap layar dan urutan menggambarnya.
 
 use crate::bareng::{Bareng, SAPAAN};
-use crate::barang::{pilih_ikan, Ikan};
+use crate::barang::{pilih_ikan, tulis_berat, Ikan};
 use crate::cerita::{self, Baris, Hadiah, Hal, Siapa, Tempat, Tugas, LANGKAH, PERMINTAAN};
-use crate::dunia::{Dunia, Kerja, Minta, DAGANGAN, HASIL_PANEN, TANAMAN};
+use crate::dunia::{Dunia, Kabar, Kerja, Minta, DAGANGAN, HASIL_PANEN, TANAMAN};
 use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
 use crate::hujan;
@@ -167,6 +167,7 @@ impl Permainan {
         uji::terapkan(self);
         if !self.di_judul() && !matches!(self.layar, Layar::BuatTokoh { .. }) {
             self.bareng.maju(dt, &self.nama, self.rupa, &self.tokoh);
+            self.tumbuhkan(dt);
             self.jeda_simpan -= dt;
             if self.jeda_simpan <= 0.0 {
                 self.simpan();
@@ -481,8 +482,9 @@ impl Permainan {
                 self.pesan = Some((hasil.err().unwrap_or("Tarima kasih, Ding!").to_string(), 0.0));
             } else {
                 Bunyi::Koin.main();
+                let berat = self.dunia.berat(jual[n]).last().map_or(String::new(), |&g| format!(" {}", tulis_berat(g as f32)));
                 let dapat = self.dunia.jual(jual[n], 1, pasar);
-                self.pesan = Some((format!("{} laku {}", jual[n].nama(), tampilan::rupiah(dapat)), 0.0));
+                self.pesan = Some((format!("{}{berat} laku {}", jual[n].nama(), tampilan::rupiah(dapat)), 0.0));
             }
         } else if !*beli && !jual.is_empty() && c.ketuk(k.semua) {
             Bunyi::Koin.main();
@@ -654,6 +656,29 @@ impl Permainan {
             Tugas::Periksa(Tempat::Jukung) => Some(iso(vec2(15.6, 23.2)) - vec2(0.0, 26.0)),
             Tugas::Hitung(Hal::Tanam | Hal::Panen, _) => Some(iso(self.kampung.tengah_kebun()) - vec2(0.0, 30.0)),
             _ => None,
+        }
+    }
+
+    /// Kebun terus tumbuh walaupun papan warung atau bakul sedang dibuka.
+    fn tumbuhkan(&mut self, dt: f32) {
+        let berganti = self.dunia.tumbuhkan(dt);
+        if berganti.is_empty() {
+            return;
+        }
+        self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
+        let petak = &self.dunia.petak;
+        let mut siap = berganti.into_iter().filter(|&n| petak[n].kabar() == Some(Kabar::Siap)).peekable();
+        if siap.peek().is_none() {
+            return;
+        }
+        for n in siap {
+            self.efek.percik(iso(self.kampung.letak_petak[n]) - vec2(0.0, 16.0), 5, tampilan::KUNYIT);
+        }
+        let masih = petak.iter().any(|p| matches!(p.kabar(), Some(Kabar::Tumbuh(_))));
+        let jauh = self.tokoh.posisi.distance(self.kampung.tengah_kebun()) > 5.0;
+        if !masih && jauh && matches!(self.layar, Layar::Main) {
+            Bunyi::Panen.nada(1.2, 0.5);
+            self.pesan = Some(("Kebunmu sudah siap dipanen".to_string(), 0.0));
         }
     }
 
@@ -1009,6 +1034,16 @@ impl Permainan {
         if self.bareng.nyala {
             self.ui.nama_orang(kepala(self.tokoh.posisi), &self.nama, self.bareng.sapaku());
         }
+        if let Layar::Main | Layar::Mancing(..) = self.layar {
+            for (p, petak) in self.kampung.letak_petak.iter().zip(&self.dunia.petak) {
+                // Yang di belakang badan tokoh dilewati supaya mukanya tidak tertutup
+                let jarak = iso(self.tokoh.posisi) - iso(*p);
+                let tertutup = jarak.x.abs() < 20.0 && (8.0..76.0).contains(&jarak.y);
+                if let Some(kabar) = petak.kabar().filter(|_| !tertutup) {
+                    self.ui.kabar_tanaman(self.kamera.ke_layar(iso(*p)), kabar, self.kamera.zoom(), &self.atlas);
+                }
+            }
+        }
         if let Some(Aksi::Bicara(n)) = aksi {
             self.ui.nama_orang(kepala(self.warga[n].sosok.posisi), self.warga[n].nama, None);
         }
@@ -1037,6 +1072,12 @@ impl Permainan {
                     }
                 }
                 self.petunjuk_awal();
+                let dekat = self.kampung.petak_dekat(self.tokoh.posisi + self.tokoh.hadap * 0.35);
+                if let Some(p) = dekat.map(|n| &self.dunia.petak[n]) {
+                    if let (Some((t, _)), Some(Kabar::Tumbuh(detik))) = (p.isi, p.kabar()) {
+                        self.ui.petunjuk(&format!("{} siap dipanen {detik} detik lagi", TANAMAN[t].hasil.nama()), 1.0);
+                    }
+                }
             }
             Layar::Mancing(p, _) => match &p.tahap {
                 Tahap::Lempar(_) | Tahap::Tunggu { .. } => {

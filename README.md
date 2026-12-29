@@ -16,8 +16,8 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Cerita utama: prolog, lima bab, dan epilog, dengan lima lukisan
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
 - Memancing enam jenis ikan sungai dengan mengetuk bulatan mengikuti irama. Ikan yang kuat bulatannya lebih banyak dan lebih rapat
-- Berat ikan dalam gram dan kilogram, dihitung dari panjangnya dengan rumus panjang-berat tiap jenis ikan
-- Berkebun cabai, terong, dan jagung
+- Berat ikan dalam gram dan kilogram, dihitung dari panjangnya dengan rumus panjang-berat tiap jenis ikan. Harganya mengikuti beratnya
+- Berkebun cabai, terong, dan jagung. Tumbuhnya 30 detik sampai 1 menit, sisa waktunya tertulis di tiap tanaman
 - Hujan turun sewaktu-waktu dan menyiram kebun
 - Warung untuk menjual hasil dan membeli bibit atau makanan
 - Pasar terapung yang buka tiap pagi setelah cerita tamat

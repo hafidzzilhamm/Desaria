@@ -84,7 +84,9 @@ pub fn ganti_layar_penuh() {
 }
 
 pub fn ambil(jenis: Ambil) -> Option<String> {
-    let mut isi = vec![0u8; 16 * 1024];
+    // Simpanan bisa panjang kalau bakulnya penuh ikan
+    let muat = if let Ambil::Simpanan = jenis { 256 } else { 16 } * 1024;
+    let mut isi = vec![0u8; muat];
     let n = unsafe { asli::ambil(jenis as u32, isi.as_mut_ptr(), isi.len()) };
     if n == 0 || n > isi.len() {
         return None;

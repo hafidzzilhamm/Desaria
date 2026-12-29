@@ -127,7 +127,7 @@ pub static LANGKAH: [Langkah; 28] = [
     .hadiah(&[Hadiah::Barang(BibitCabai, 4)]),
     // ---- Bab 1 ----
     langkah(1, "Tanam 4 bibit di kebun samping rumah", Hitung(Hal::Tanam, 4), &[
-        (Buku, "Siram sekali sehari, jangan lebih. Sisanya urusan Tuhan dan ayam tetangga."),
+        (Buku, "Siram sekali sesudah menanam, jangan lebih. Sisanya urusan Tuhan dan ayam tetangga."),
         (Aku, "Baru halaman ketiga, Abah sudah melucu."),
         (Buku, "Kalau uang habis, cari Kai Usup di titian timur. Bawa joran. Jangan bawa keluhan."),
     ]),
@@ -146,7 +146,7 @@ pub static LANGKAH: [Langkah; 28] = [
         (Narasi, "Kai Usup menyelipkan selembar uang ke bakulku sebelum aku sempat menolak."),
     ])
     .hadiah(&[Hadiah::Uang(20_000)]),
-    langkah(1, "Rawat kebun, lalu panen 4 petak", Hitung(Hal::Panen, 4), &[
+    langkah(1, "Siram kebun, tunggu tumbuh, lalu panen 4 petak", Hitung(Hal::Panen, 4), &[
         (Narasi, "Kebun yang tadinya cuma tanah keras, sekarang ada isinya. Tanganku lecet semua."),
         (Buku, "Panen pertama selalu gasan tetangga. Bukan karena baik. Supaya ada yang ingat kita masih hidup."),
         (Aku, "Lima cabai buat Acil Imah kalau begitu."),

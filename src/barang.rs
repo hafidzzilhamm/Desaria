@@ -43,7 +43,7 @@ impl Barang {
         }
     }
 
-    /// Harga jual di warung, dalam rupiah.
+    /// Harga jual di warung, dalam rupiah. Untuk ikan ini harga ukuran sedang, lihat `Ikan::harga`.
     pub fn harga(self) -> u32 {
         match self {
             Seluang => 2_000,
@@ -53,18 +53,18 @@ impl Barang {
             Baung => 22_000,
             Patin => 35_000,
             Sandal => 500,
-            Cabai => 5_000,
-            Terong => 7_000,
-            Jagung => 9_000,
-            BibitCabai => 3_000,
-            BibitTerong => 4_000,
-            BibitJagung => 5_000,
+            Cabai => 2_500,
+            Terong => 3_500,
+            Jagung => 4_500,
+            BibitCabai => 1_000,
+            BibitTerong => 1_500,
+            BibitJagung => 2_000,
         }
     }
 
-    /// Di pasar terapung harganya lebih bagus daripada di warung.
-    pub fn harga_di(self, pasar: bool) -> u32 {
-        if pasar { self.harga() * 13 / 10 } else { self.harga() }
+    /// Data ikannya, kalau barang ini ikan.
+    pub fn ikan(self) -> Option<&'static Ikan> {
+        IKAN.iter().find(|i| i.barang == self && self != Sandal)
     }
 
     pub fn bibit(self) -> bool {
@@ -123,6 +123,18 @@ impl Ikan {
         self.gemuk.0 * panjang.powf(self.gemuk.1)
     }
 
+    /// Berat ikan ukuran sedang, patokan harganya.
+    pub fn berat_sedang(&self) -> f32 {
+        let (kecil, besar) = self.panjang;
+        self.berat(kecil + (besar - kecil) * 0.55)
+    }
+
+    /// Harga jual di warung menurut beratnya, dibulatkan ke seratus rupiah.
+    pub fn harga(&self, gram: u32) -> u32 {
+        let harga = self.barang.harga() as f32 * gram as f32 / self.berat_sedang();
+        (harga / 100.0).round().max(1.0) as u32 * 100
+    }
+
     /// "Patin besar", "Patin", atau "Patin kecil", dibanding ikan sejenisnya.
     pub fn sebutan(&self, panjang: f32) -> String {
         let (kecil, besar) = self.panjang;
@@ -143,6 +155,11 @@ pub fn tulis_berat(gram: f32) -> String {
         return format!("{gram} gram");
     }
     format!("{:.1} kg", gram / 1000.0).replace('.', ",")
+}
+
+/// Versi pendek untuk kotak yang sempit: "85 g" atau "1,4 kg".
+pub fn singkat_berat(gram: u32) -> String {
+    tulis_berat(gram as f32).replace("gram", "g")
 }
 
 /// Memilih ikan. `acak` antara 0 dan 1.
@@ -176,5 +193,16 @@ mod tes {
         sama(Baung, "137 gram", "1,4 kg");
         sama(Patin, "408 gram", "5,0 kg");
         assert_eq!(tulis_berat(999.7), "1,0 kg");
+    }
+
+    #[test]
+    fn harga_ikan_ikut_berat() {
+        for i in IKAN.iter().filter(|i| i.barang != Sandal) {
+            let harga = |panjang: f32| i.harga(i.berat(panjang).round() as u32);
+            assert!(harga(i.panjang.0) * 5 < harga(i.panjang.1));
+            assert_eq!(i.harga(i.berat_sedang().round() as u32).abs_diff(i.barang.harga()) / 500, 0);
+        }
+        assert_eq!(Patin.ikan().unwrap().harga(5000), 85_200);
+        assert!(Sandal.ikan().is_none() && Cabai.ikan().is_none());
     }
 }
