@@ -29,6 +29,9 @@ const AWAL: Vec2 = vec2(12.9, 19.9);
 const DEPAN_MEJA: Vec2 = vec2(18.2, 18.0);
 const DEKAT_JUKUNG: Vec2 = vec2(14.65, 23.2); // di titian, di sebelah jukung Abah
 const JEDA_SIMPAN: f32 = 5.0;
+/// Lukisan di tiap halaman kredit, urutannya sama dengan `Tampilan::tamat`.
+const LUKISAN_TAMAT: [usize; 4] = [cerita::PASAR, cerita::PULANG, cerita::KENANGAN, cerita::PASAR];
+const LAMA_HALAMAN: f32 = 9.0;
 const HURUF_PER_DETIK: f32 = 45.0;
 const BUIH: Color = Color::new(0.80, 0.90, 0.84, 0.9);
 const TANAH: Color = Color::new(0.49, 0.33, 0.22, 1.0);
@@ -46,7 +49,7 @@ enum Layar {
     Peta,
     Setelan { dari_judul: bool, geser: Option<usize> }, // geser: baris suara yang sedang ditarik
     Bab { umur: f32 },
-    Tamat { umur: f32 },
+    Tamat { halaman: usize, umur: f32 },
     Mancing(Pancing, Vec2),
     Tangkapan { ikan: &'static Ikan, panjang: f32, catatan: &'static str, umur: f32 },
     Tidur { umur: f32, ketiduran: bool },
@@ -337,7 +340,9 @@ impl Permainan {
                 }
             }
             Layar::Catatan => {
-                if self.kontrol.tekan() || is_key_pressed(KeyCode::C) || is_key_pressed(KeyCode::Escape) {
+                if self.dunia.tamat() && self.kontrol.ketuk(tampilan::tombol_kredit()) {
+                    self.buka_tamat(0);
+                } else if self.kontrol.tekan() || is_key_pressed(KeyCode::C) || is_key_pressed(KeyCode::Escape) {
                     self.layar = Layar::Main;
                 }
             }
@@ -363,11 +368,17 @@ impl Permainan {
                     self.layar = Layar::Main;
                 }
             }
-            Layar::Tamat { umur } => {
+            Layar::Tamat { halaman, umur } => {
                 *umur += dt;
-                if *umur > 1.5 && self.kontrol.tekan() {
-                    self.lukisan = None;
-                    self.layar = Layar::Main;
+                let (berikut, umur) = (*halaman + 1, *umur);
+                let terakhir = berikut == LUKISAN_TAMAT.len();
+                if umur > 1.0 && self.kontrol.tekan() || umur > LAMA_HALAMAN && !terakhir {
+                    if terakhir {
+                        self.lukisan = None;
+                        self.layar = Layar::Main;
+                    } else {
+                        self.buka_tamat(berikut);
+                    }
                 }
             }
             Layar::Bakul => {
@@ -587,8 +598,13 @@ impl Permainan {
         self.siapkan_lukisan();
     }
 
+    fn buka_tamat(&mut self, halaman: usize) {
+        self.buka_lukisan(LUKISAN_TAMAT[halaman]);
+        self.layar = Layar::Tamat { halaman, umur: 0.0 };
+    }
+
     /// Lukisan dibuka saat dibutuhkan saja supaya tidak memenuhi memori HP.
-    fn siapkan_lukisan(&mut self) {
+    fn buka_lukisan(&mut self, n: usize) {
         const ISI: [&[u8]; 5] = [
             include_bytes!("../aset/lukisan0.png"),
             include_bytes!("../aset/lukisan1.png"),
@@ -596,13 +612,16 @@ impl Permainan {
             include_bytes!("../aset/lukisan3.png"),
             include_bytes!("../aset/lukisan4.png"),
         ];
+        if self.lukisan.as_ref().is_none_or(|l| l.0 != n) {
+            self.lukisan = Some((n, tekstur(ISI[n])));
+        }
+    }
+
+    fn siapkan_lukisan(&mut self) {
         let Layar::Bicara { kata, ke, .. } = &self.layar else { return };
         let terakhir = kata[..=*ke].iter().rev().find(|k| matches!(k.0, Siapa::Lukis(_) | Siapa::Kembali));
         match terakhir.map(|k| k.0) {
-            Some(Siapa::Lukis(n)) if self.lukisan.as_ref().is_none_or(|l| l.0 != n) => {
-                self.lukisan = Some((n, tekstur(ISI[n])));
-            }
-            Some(Siapa::Lukis(_)) => {}
+            Some(Siapa::Lukis(n)) => self.buka_lukisan(n),
             _ => self.lukisan = None,
         }
     }
@@ -619,7 +638,7 @@ impl Permainan {
                 self.atur_bangunan();
                 if self.dunia.tamat() {
                     Bunyi::Gong.main();
-                    self.layar = Layar::Tamat { umur: 0.0 }; // lukisan pasar masih dipakai
+                    self.buka_tamat(0);
                 } else if self.dunia.bab() != bab {
                     Bunyi::Gong.main();
                     self.layar = Layar::Bab { umur: 0.0 };
@@ -1376,8 +1395,8 @@ impl Permainan {
             _ => vec![],
         };
         self.ui.lukisan(gambar, &orang, &self.lembar_tokoh);
-        if let Layar::Tamat { umur } = self.layar {
-            return self.ui.tamat(&self.dunia, umur);
+        if let Layar::Tamat { halaman, umur } = self.layar {
+            return self.ui.tamat(&self.dunia, &self.nama, halaman, umur);
         }
         self.gambar_obrolan(false);
     }

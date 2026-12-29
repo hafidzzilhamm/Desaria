@@ -15,7 +15,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 
 ## Isi game
 
-- Cerita utama: prolog, lima bab, dan epilog, dengan lima lukisan
+- Cerita utama: prolog, lima bab, dan epilog, dengan lima lukisan. Sesudah tamat ada kredit berisi catatan perjalanan pemain
 - Empat permintaan warga, dua di antaranya berhadiah joran bambu kuning dan baju sasirangan
 - Pesanan harian: tiap pagi seorang warga memesan sesuatu dan membayar dua kali harga warung
 - Jukung Abah bisa didayung setelah ditambal. Tiap hari ada dua lubuk di sungai yang isinya ikan besar, dan hanya di sana ada tapah

@@ -65,8 +65,8 @@ mod tes {
     fn semua_teks_ada_terjemahannya() {
         let arti: HashMap<_, _> = KAMUS.iter().copied().collect();
         // Nama orang dan ikan, dan tulisan yang bukan bahasa
-        const SAMA: [&str; 13] = [
-            "Acil Imah", "Kai Usup", "Galuh", "Haji Darman", "Seluang", "Sapat", "Papuyu", "Haruan", "Baung", "Patin", "Tapah", "Rp", "X",
+        const SAMA: [&str; 14] = [
+            "Hafidz", "Acil Imah", "Kai Usup", "Galuh", "Haji Darman", "Seluang", "Sapat", "Papuyu", "Haruan", "Baung", "Patin", "Tapah", "Rp", "X",
         ];
         for k in kutipan().iter().filter(|k| !SAMA.contains(&k.as_str())) {
             // Kunci gambar dan suara diawali huruf kecil tanpa spasi. Pola angka dan satuan sama di semua bahasa

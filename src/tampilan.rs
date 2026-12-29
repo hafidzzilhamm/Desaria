@@ -169,6 +169,12 @@ fn papan_catatan() -> (Rect, f32) {
     (Rect::new((screen_width() - l) / 2.0, (screen_height() - 420.0 * s) / 2.0, l, 420.0 * s), s)
 }
 
+/// Di pojok papan catatan, hanya ada sesudah cerita tamat.
+pub fn tombol_kredit() -> Rect {
+    let (k, s) = papan_catatan();
+    Rect::new(k.right() - 104.0 * s, k.y + 14.0 * s, 86.0 * s, 32.0 * s)
+}
+
 /// Papan tujuan di bawah papan hari. Tingginya mengikuti panjang tulisan.
 fn papan_tujuan(baris: usize) -> Rect {
     let s = skala();
@@ -517,6 +523,7 @@ impl Tampilan {
         for (n, teks) in tombol.iter().enumerate() {
             self.tombol(tombol_judul(n, tombol.len()), alih(teks), 20.0 * skala(), n == 0);
         }
+        self.nama_orang(vec2(l / 2.0, t - 15.0 * skala()), alih("Dibuat oleh Hafidz"), None);
     }
 
     pub fn buat_tokoh(&self, r: &Rupa, nama: &str, contoh: &Pemain, lembar: &Texture2D, ganti: bool) {
@@ -845,7 +852,10 @@ impl Tampilan {
             n if n < BAB.len() => rangkai("Bab {1}: {2}", &[&n, &alih(BAB[n])]),
             _ => rangkai("Tamat di hari ke-{1}", &[&d.hari_tamat]),
         };
-        self.tulis(&judul, x + 36.0 * s, k.y + 30.0 * s, 19.0 * s, 0.0, ULIN);
+        self.tulis(&judul, x + 36.0 * s, k.y + 30.0 * s, if d.tamat() { 17.0 } else { 19.0 } * s, 0.0, ULIN);
+        if d.tamat() {
+            self.tombol(tombol_kredit(), alih("Kredit"), 15.0 * s, false);
+        }
         let mut y = k.y + 66.0 * s;
         let tujuan = if d.tamat() { alih(PASAR_BUKA).to_string() } else { d.teks_tujuan() };
         for b in self.bungkus(&tujuan, 15.0 * s, l - 36.0 * s) {
@@ -903,20 +913,58 @@ impl Tampilan {
         self.tulis(alih(BAB[bab]), l / 2.0, t / 2.0 + 6.0, ukuran, 0.5, alfa(BERAS, (umur * 2.5 - 0.8).clamp(0.0, 1.0)));
     }
 
-    pub fn tamat(&self, d: &Dunia, umur: f32) {
-        let s = skala();
-        let a = (umur * 1.2).min(1.0);
-        let (l, t) = (screen_width(), screen_height());
-        let k = Rect::new(l / 2.0 - 165.0 * s, t - 190.0 * s, 330.0 * s, 160.0 * s);
-        self.papan(k, a);
-        self.tulis(alih("Tamat"), l / 2.0, k.y + 34.0 * s, 30.0 * s, 0.5, alfa(ULIN, a));
-        let hari = rangkai("Utang Abah lunas di hari ke-{1}.", &[&d.hari_tamat]);
-        let ket = [&hari, alih("Kampungnya masih di sini. Pasar terapung"), alih("sekarang buka tiap pagi untukmu.")];
-        for (i, b) in ket.iter().enumerate() {
-            self.tulis(b, l / 2.0, k.y + (72.0 + i as f32 * 20.0) * s, 14.0 * s, 0.5, alfa(ULIN, a));
+    /// Halaman sesudah cerita selesai: tamat, perjalanan pemain, pembuatnya, lalu terima kasih.
+    /// Baris yang kanannya kosong ditulis di tengah.
+    pub fn tamat(&self, d: &Dunia, nama: &str, halaman: usize, umur: f32) {
+        let tengah = |t: &str| (t.to_string(), String::new());
+        let berat = |(i, rekor): &(&Ikan, f32)| i.berat(*rekor);
+        let terberat = d.album().filter(|(_, rekor)| *rekor > 0.0).max_by(|a, b| berat(a).total_cmp(&berat(b)));
+        let dapat = d.album().filter(|(_, rekor)| *rekor > 0.0).count();
+        let minta = (0..PERMINTAAN.len()).filter(|&n| d.keadaan_minta(n) == Minta::Selesai).count();
+        let dari = |n: usize, semua: usize| rangkai("{1} dari {2}", &[&n, &semua]);
+        let baris = |kiri: &str, kanan: String| (alih(kiri).to_string(), kanan);
+        let (judul, isi) = match halaman {
+            0 => (alih("Tamat").to_string(), vec![tengah(&rangkai("Utang Abah lunas di hari ke-{1}.", &[&d.hari_tamat]))]),
+            1 => (alih("Perjalananmu").to_string(), vec![
+                baris("Ikan terberat", terberat.map_or("-".to_string(), |i| format!("{} {}", i.0.barang.nama(), tulis_berat(berat(&i))))),
+                baris("Isi album ikan", dari(dapat, d.album().count())),
+                baris("Permintaan warga", dari(minta, PERMINTAAN.len())),
+                baris("Pesanan diantar", d.pesanan_diantar.to_string()),
+                baris("Perbaikan rumah", dari(d.rumah, PERBAIKAN.len())),
+            ]),
+            2 => ("Hafidz".to_string(), vec![
+                tengah(alih("Desainer dan programer")),
+                tengah(alih("Dibuat dengan Rust dan Macroquad")),
+                tengah(alih("Huruf Averia Serif Libre, sambungan PeerJS")),
+            ]),
+            _ => (rangkai("Terima kasih sudah pulang, {1}", &[&nama]), vec![
+                tengah(alih("Kampungnya masih di sini. Pasar terapung")),
+                tengah(alih("sekarang buka tiap pagi untukmu.")),
+            ]),
+        };
+        let (l, t, s) = (screen_width(), screen_height(), skala());
+        let a = ((umur - 0.3) * 1.6).clamp(0.0, 1.0);
+        // Kalau bukan halaman pertama, lukisannya muncul dari gelap
+        if halaman > 0 {
+            draw_rectangle(0.0, 0.0, l, t, Color::new(0.10, 0.13, 0.15, (1.0 - umur / 0.6).max(0.0)));
         }
-        if umur > 1.5 {
-            self.tulis(alih("Ketuk untuk kembali ke kampung"), l / 2.0, k.bottom() - 16.0 * s, 12.0 * s, 0.5, BATA);
+        let (lebar, tinggi) = ((l - 28.0).min(370.0 * s), (84.0 + isi.len() as f32 * 22.0) * s);
+        let k = Rect::new((l - lebar) / 2.0, t - 30.0 * s - tinggi, lebar, tinggi);
+        self.papan(k, a);
+        let besar = (28.0 * s).min(28.0 * s * (lebar - 32.0 * s) / self.lebar(&judul, 28.0 * s));
+        self.tulis(&judul, l / 2.0, k.y + 32.0 * s, besar, 0.5, alfa(ULIN, a));
+        for (i, (kiri, kanan)) in isi.iter().enumerate() {
+            let y = k.y + (64.0 + i as f32 * 22.0) * s;
+            if kanan.is_empty() {
+                self.tulis(kiri, l / 2.0, y, 15.0 * s, 0.5, alfa(ULIN, a));
+            } else {
+                self.tulis(kiri, k.x + 24.0 * s, y, 15.0 * s, 0.0, alfa(ULIN, a));
+                self.tulis(kanan, k.right() - 24.0 * s, y, 15.0 * s, 1.0, alfa(BATA, a));
+            }
+        }
+        if umur > 1.0 {
+            let teks = if halaman == 3 { "Ketuk untuk kembali ke kampung" } else { "Ketuk untuk lanjut" };
+            self.tulis(alih(teks), l / 2.0, k.bottom() - 17.0 * s, 12.0 * s, 0.5, BATA);
         }
     }
 
