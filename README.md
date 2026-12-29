@@ -29,6 +29,7 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Pasar terapung yang buka tiap pagi setelah cerita tamat. Pedagangnya didatangi dengan jukung
 - Rumah Abah bisa diperbaiki tiga tahap. Atap baru menyiram kebun tiap malam, teras menaikkan harga ikan 20%, dan ukiran membuat tetangga memberi bibit tiap pagi
 - Minimap, dan peta besar dengan nama tempat, letak warga, dan tujuan cerita
+- Kandang untuk ayam kampung dan itik Alabio. Diberi makan dedak atau jagung, semenit kemudian ada telurnya
 - Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, bahasa Indonesia atau Inggris, dan layar penuh
 - Bisa dipasang di layar utama HP dan dimainkan tanpa internet, kecuali main bareng
 - Kode simpanan untuk melanjutkan permainan di perangkat lain

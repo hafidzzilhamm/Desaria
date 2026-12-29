@@ -66,6 +66,7 @@ pub fn semua() -> Vec<Warga> {
                 &[
                 o(0, 6, "Pisang goreng baru diangkat. Makan dulu, jangan kerja dengan perut kosong."),
                 o(0, 2, "Kalau perlu bibit atau handak menjual iwak, ke meja depan saja."),
+                o(0, 6, "Kandang di samping kebun itu sudah lama kosong. Kalau handak memelihara ayam atau itik, Acil ada."),
                 o(0, 1, "Abahmu dulu tiap pagi ngopi di sini. Duduknya selalu di pojok, membelakangi jalan."),
                 o(2, 3, "Haji Darman tadi lewat, mukanya kusut. Jangan bilang Acil yang cerita, nah."),
                 o(1, 4, "Cabai lagi dicari orang. Tanam yang rajin, {nama}."),

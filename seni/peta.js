@@ -15,6 +15,7 @@ const JALAN = [
 // Titian kayu di atas air: [x0, y0, x1, y1]
 const TITIAN = [[13.9, 20.9, 14.9, 26.2], [12.6, 25.2, 16.6, 26.2], [24.6, 20.9, 25.4, 24]];
 const KEBUN = [2.6, 13.2, 5.6, 16.9];
+const KANDANG = [2.6, 17.5, 5.6, 19]; // sama dengan KANDANG di src/ternak.rs
 
 // [gambar, x, y, telapak x0,y0,x1,y1 relatif (boleh kosong), tinggi bayangan]
 const BENDA = [
@@ -25,10 +26,12 @@ const BENDA = [
   ['jemuran', 10.8, 6.4, [0, -0.1, 2.6, 0.1], 0.9], ['tempayan', 11.8, 16.4, [-0.3, -0.3, 0.3, 0.3], 0.4], ['tempayan', 11.9, 15.7, [-0.3, -0.3, 0.3, 0.3], 0.4],
   ['tempayan', 26, 16.7, [-0.3, -0.3, 0.3, 0.3], 0.4], ['paraPara', 26.4, 14.4, [0, 0, 1.5, 1], 0.5],
   ['pagarX', 2.6, 13, [0, -0.1, 3, 0.1], 0.3], ['pagarY', 2.4, 13.1, [-0.1, 0, 0.1, 3], 0.3], ['pagarX', 2.4, 17.4, [0, -0.1, 3, 0.1], 0.3],
+  ['kandang', 2.75, 17.5, [0, 0, 1, 0.68], 0.9], ['sarang0', 4.25, 17.85, [-0.2, -0.1, 0.2, 0.1]], ['palungan0', 4.68, 17.7, [0, 0, 0.8, 0.3], 0.15],
+  ['kandangSamping', 2.6, 17.5, [-0.13, 0, 0.13, 1.5], 0.2], ['kandangDepan', 2.6, 19, [0, -0.13, 3, 0.13], 0.2], ['kandangSamping', 5.6, 17.5, [-0.13, 0, 0.13, 1.5], 0.2],
   ['papanNama', 12.2, 18.4, [0, -0.1, 1.4, 0.1], 0.5],
 ];
 const pohon = (nama, x, y, r = 0.28, t = 1.6) => BENDA.push([nama, x, y, [-r, -r, r, r], t]);
-for (const [x, y] of [[3, 21.3], [6.4, 21.2], [22.2, 21.4], [28.6, 21.2], [16.2, 13.1], [27.4, 7.4]]) pohon(x % 2 > 1 ? 'kelapa1' : 'kelapa2', x, y, 0.22, 1.2);
+for (const [x, y] of [[3, 21.3], [22.2, 21.4], [28.6, 21.2], [16.2, 13.1], [27.4, 7.4]]) pohon(x % 2 > 1 ? 'kelapa1' : 'kelapa2', x, y, 0.22, 1.2);
 for (const [x, y] of [[2.6, 11.7], [3.9, 11.9], [12.7, 5.2], [28.3, 16.6], [28.2, 12.4], [5, 4.6]]) pohon('pisang', x, y, 0.35, 0.9);
 for (const [x, y] of [[12.3, 13.2], [20.9, 12.3], [26.3, 4.2]]) pohon('rambutan', x, y, 0.32, 1.9);
 for (const [x, y] of [[4.3, 7.4], [16, 5.2], [25.3, 11.9]]) pohon('rindang', x, y, 0.32, 1.9);
@@ -97,9 +100,19 @@ function tanah() {
     s.push(`<path d="M${b(0, 0)}Z" fill="#5B3B2A" stroke="${warna.ulin}" stroke-width="1.6" stroke-linejoin="round"/><path d="M${b(0.08, 0.1)}Z" fill="#7D5338" stroke="${warna.ulin}" stroke-width="1" stroke-linejoin="round"/>`);
     for (let y = KEBUN[1] + 0.35; y < KEBUN[3] - 0.2; y += 0.29) s.push(`<path d="M${T([[x + 0.14, y, 0.1], [x + 0.71, y, 0.1]]).join('L')}" stroke="${warna.ulin}" stroke-width="1.4" opacity=".4" stroke-linecap="round"/>`);
   }
+  // Lantai kandang: tanah, jerami, dan kubangan itik
+  const dalamKandang = (x, y) => x > KANDANG[0] - 0.1 && x < KANDANG[2] + 0.1 && y > KANDANG[1] - 0.1 && y < KANDANG[3] + 0.1;
+  {
+    const [a, b, c, d] = KANDANG, tepi = []; // tepinya bergelombang
+    for (const [x0, y0, x1, y1] of [[a, b, c, b], [c, b, c, d], [c, d, a, d], [a, d, a, b]]) for (let t = 0; t < 1; t += 0.125) tepi.push([x0 + (x1 - x0) * t + r() * 0.12 - 0.06, y0 + (y1 - y0) * t + r() * 0.12 - 0.06]);
+    s.push(`<path d="${mulus([...tepi, tepi[0]])}Z" fill="#B58C58" stroke="${campur(rumput, warna.ulin, 0.4)}" stroke-width="2.4"/>`);
+    for (let i = 0; i < 90; i++) { const [px, py] = iso(a + 0.15 + r() * (c - a - 0.3), b + 0.1 + r() * (d - b - 0.2)), l = r() * 8 - 4; s.push(`<path d="M${n(px - 4)},${n(py - l / 2)}L${n(px + 4)},${n(py + l / 2)}" stroke="${r() < 0.6 ? '#DDBB72' : '#8E6B47'}" stroke-width="1.6" stroke-linecap="round"/>`); }
+    const [kx, ky] = iso(3.15, 18.62);
+    s.push(`<ellipse cx="${n(kx)}" cy="${n(ky)}" rx="27" ry="12.5" fill="#7D5A3C"/><ellipse cx="${n(kx)}" cy="${n(ky + 0.8)}" rx="23" ry="10" fill="${campur(warna.sungai, '#A9B07A', 0.3)}"/><path d="M${n(kx - 12)},${n(ky - 2)}q6,-2 12,0M${n(kx + 1)},${n(ky + 4)}q5,-1.6 10,0" fill="none" stroke="${warna.beras}" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>`);
+  }
   // Rumput, bunga, kerikil
   for (let i = 0; i < 5200; i++) {
-    const [sx, sy, x, y] = acakTitik(); if (y > tepiDekat(x) - 0.35 && y < tepiJauh(x) + 0.3 || kebun(x, y)) continue;
+    const [sx, sy, x, y] = acakTitik(); if (y > tepiDekat(x) - 0.35 && y < tepiJauh(x) + 0.3 || kebun(x, y) || dalamKandang(x, y)) continue;
     if (diJalan(x, y)) { if (r() < 0.45) s.push(`<ellipse cx="${n(sx)}" cy="${n(sy)}" rx="${n(1.5 + r() * 2.5)}" ry="1.4" fill="${r() < 0.5 ? '#A87F4E' : '#E4C58C'}"/>`); continue; }
     if (r() < 0.05) { const w = r() < 0.5 ? warna.beras : warna.kunyit; for (let j = 0; j < 3; j++) s.push(`<circle cx="${n(sx + r() * 16)}" cy="${n(sy + r() * 8)}" r="1.9" fill="${w}"/>`); continue; }
     const c = r() < 0.6 ? campur(rumput, warna.sungai, 0.38) : campur(rumput, warna.beras, 0.3);

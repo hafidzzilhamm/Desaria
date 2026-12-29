@@ -2,7 +2,7 @@
 // disiapkan pada sentuhan pertama. Pasangannya ada di src/suara.rs.
 (() => {
   const BUNYI = ['langkah', 'papan', 'klik', 'huruf', 'lempar', 'colek', 'gigit', 'petik', 'meleset', 'dapat', 'lepas', 'tanam',
-    'siram', 'panen', 'koin', 'palu', 'gong', 'tidur', 'sapa'];
+    'siram', 'panen', 'koin', 'palu', 'gong', 'tidur', 'sapa', 'ayam', 'itik'];
   const ALAM = ['burung1', 'burung2', 'burung3', 'jangkrik', 'kodok', 'guntur'];
   const LAGU = [null, 'kampung', 'malam'];
   let ctx, air, hujan;

@@ -18,6 +18,7 @@ use crate::rupa::{rapikan_nama, Lapisan, Rupa, JUMLAH_BAJU, WARNA_KAIN, WARNA_RA
 use crate::setelan::{Setelan, PENUH};
 use crate::tampilan::{self, AdaSetelan, Tampilan, Tanda};
 use crate::suara::{tangga, Bunyi};
+use crate::ternak::{KANDANG, TERNAK};
 use crate::warga::{self, Warga, DARMAN, JAM_WARUNG_TUTUP};
 use crate::web::{self, Ambil};
 use macroquad::prelude::*;
@@ -79,6 +80,9 @@ struct Simpanan {
 #[derive(Clone, Copy)]
 enum Aksi {
     Kebun(usize, Kerja),
+    BeriMakan,
+    AmbilTelur,
+    KandangKosong,
     Periksa,
     Rumah,
     Pasar,
@@ -95,6 +99,9 @@ impl Aksi {
             Aksi::Kebun(_, Kerja::Tanam) => ("Tanam", "tunas"),
             Aksi::Kebun(_, Kerja::Siram) => ("Siram", "gembor"),
             Aksi::Kebun(_, Kerja::Panen) => ("Panen", "bakul"),
+            Aksi::BeriMakan => ("Beri makan", "dedak"),
+            Aksi::AmbilTelur => ("Ambil telur", "telurAyam"),
+            Aksi::KandangKosong => ("Kandang", "ayam"),
             Aksi::Periksa => ("Periksa", "buku"),
             Aksi::Rumah => ("Rumah", "rumah"),
             Aksi::Pasar => ("Ke pasar", "bakul"),
@@ -297,6 +304,7 @@ impl Permainan {
         self.hasil_lomba = None;
         self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
         self.atur_bangunan();
+        self.atur_kandang();
         self.kamera = Kamera::baru(PEMANDANGAN);
         self.pesan = None;
         self.waktu_main = 0.0;
@@ -402,6 +410,7 @@ impl Permainan {
                 if sebelum < 0.7 && umur >= 0.7 {
                     self.dunia.tidur(ketiduran);
                     self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
+                    self.atur_kandang();
                     self.tokoh.turun(DEPAN_RUMAH);
                     self.kampung.jukung_didayung = false;
                     self.tokoh.menghadap(DEPAN_RUMAH + vec2(0.0, 1.0));
@@ -467,6 +476,7 @@ impl Permainan {
         self.tokoh.posisi = if self.kampung.bisa_diinjak(p) { p } else { AWAL };
         self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
         self.atur_bangunan();
+        self.atur_kandang();
         self.sudah_beraksi = true;
         self.kamera.lompat(self.tokoh.posisi);
         self.layar = Layar::Main;
@@ -518,6 +528,7 @@ impl Permainan {
                 self.dunia = Dunia::baru();
                 self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
                 self.atur_bangunan();
+                self.atur_kandang();
                 self.tokoh.atur_arah(false, false);
                 self.layar = Layar::Main;
                 self.simpan();
@@ -542,6 +553,10 @@ impl Permainan {
                 let pesan = match (hasil, &DAGANGAN[n].isi) {
                     (Err(e), _) => alih(e).to_string(),
                     (_, Isi::Makanan { nama, efek, .. }) => rangkai("{1}: {2} selama semenit", &[&alih(nama), &alih(efek)]),
+                    (_, Isi::Ternak(_)) => {
+                        self.kampung.kawanan.bersuara(0.8);
+                        alih("Sudah diantar ke kandang di samping kebun").to_string()
+                    }
                     _ => alih("Tarima kasih, Ding!").to_string(),
                 };
                 self.pesan = Some((pesan, 0.0));
@@ -563,6 +578,11 @@ impl Permainan {
 
     fn atur_bangunan(&mut self) {
         self.kampung.atur_bangunan(self.dunia.rumah, self.dunia.dapat(Hadiah::Jukung), &self.atlas);
+    }
+
+    fn atur_kandang(&mut self) {
+        let ada_telur = self.dunia.telur.iter().sum::<u32>() > 0;
+        self.kampung.atur_kandang(ada_telur, self.dunia.pakan > 0.0, &self.atlas);
     }
 
     fn maju_rumah(&mut self) {
@@ -749,6 +769,14 @@ impl Permainan {
 
     /// Kebun terus tumbuh walaupun papan warung atau bakul sedang dibuka.
     fn tumbuhkan(&mut self, dt: f32) {
+        self.kampung.kawanan.maju(dt, &self.dunia, self.tokoh.posisi);
+        if self.dunia.maju_kandang(dt) {
+            self.atur_kandang();
+            self.kampung.kawanan.bersuara(0.8);
+            if matches!(self.layar, Layar::Main) {
+                self.pesan = Some((alih("Ada telur di kandang").to_string(), 0.0));
+            }
+        }
         let berganti = self.dunia.tumbuhkan(dt);
         if berganti.is_empty() {
             return;
@@ -1005,7 +1033,51 @@ impl Permainan {
         if p.distance(DEPAN_RUMAH) < 0.9 {
             return Some(if periksa(Tempat::Rumah) { Aksi::Periksa } else { Aksi::Rumah });
         }
+        let dekat = p.clamp(KANDANG.point(), vec2(KANDANG.right(), KANDANG.bottom())).distance(p);
+        if dekat < 0.8 {
+            return match self.dunia.kabar_kandang() {
+                None => Some(Aksi::KandangKosong),
+                Some(Kabar::Kering) => Some(Aksi::BeriMakan),
+                Some(Kabar::Siap) => Some(Aksi::AmbilTelur),
+                Some(Kabar::Tumbuh(_)) => None,
+            };
+        }
         self.kampung.tempat_lempar(p, self.tokoh.hadap).map(Aksi::Mancing)
+    }
+
+    fn urus_kandang(&mut self, aksi: Aksi) {
+        let pesan = match aksi {
+            Aksi::BeriMakan => {
+                self.tokoh.menghadap(vec2(5.0, 18.0));
+                let Some(b) = self.dunia.beri_makan() else {
+                    self.pesan = Some((alih("Perlu dedak atau jagung. Dedak ada di warung").to_string(), 0.0));
+                    return;
+                };
+                Bunyi::Tanam.nada(1.25, 0.8);
+                self.efek.melayang(b.gambar(), iso(vec2(5.0, 17.9)) - vec2(0.0, 24.0));
+                self.efek.percik(iso(vec2(5.0, 17.9)) - vec2(0.0, 10.0), 8, tampilan::KUNYIT);
+                self.kampung.kawanan.makan();
+                self.kampung.kawanan.bersuara(1.0);
+                alih("Mereka makan lahap. Telurnya siap semenit lagi").to_string()
+            }
+            Aksi::AmbilTelur => {
+                let sarang = iso(vec2(4.25, 17.85));
+                self.tokoh.menghadap(vec2(4.25, 17.85));
+                Bunyi::Panen.main();
+                self.efek.percik(sarang - vec2(0.0, 8.0), 8, tampilan::BERAS);
+                let dapat: Vec<_> = TERNAK.iter().zip(self.dunia.ambil_telur()).filter(|t| t.1 > 0).collect();
+                for (n, (t, _)) in dapat.iter().enumerate() {
+                    self.efek.melayang(t.telur.gambar(), sarang - vec2(n as f32 * 30.0, 18.0));
+                }
+                let sebut: Vec<String> = dapat.iter().map(|(t, n)| format!("{n} {}", t.telur.nama().to_lowercase())).collect();
+                rangkai("Dapat {1}", &[&sebut.join(alih(" dan "))])
+            }
+            _ => alih("Kandangnya kosong. Ayam dan itik ada di warung").to_string(),
+        };
+        self.tokoh.bungkuk();
+        self.pesan = Some((pesan, 0.0));
+        self.atur_kandang();
+        self.simpan();
     }
 
     fn jalankan(&mut self, aksi: Aksi) {
@@ -1043,6 +1115,7 @@ impl Permainan {
                 self.layar = Layar::Warung { beli: tampilan::bisa_dijual(&self.dunia).is_empty(), pasar: false };
             }
             Aksi::Bicara(n) => self.bicara(n),
+            Aksi::BeriMakan | Aksi::AmbilTelur | Aksi::KandangKosong => self.urus_kandang(aksi),
             Aksi::Mancing(tujuan) => {
                 if !self.dunia.pakai_energi(ENERGI_MANCING) {
                     return self.capek();
@@ -1262,8 +1335,12 @@ impl Permainan {
                 let jarak = iso(self.tokoh.posisi) - iso(*p);
                 let tertutup = jarak.x.abs() < 20.0 && (8.0..76.0).contains(&jarak.y);
                 if let Some(kabar) = petak.kabar().filter(|_| !tertutup) {
-                    self.ui.kabar_tanaman(self.kamera.ke_layar(iso(*p)), kabar, self.kamera.zoom(), &self.atlas);
+                    self.ui.kabar(self.kamera.ke_layar(iso(*p)), kabar, "gembor", self.kamera.zoom(), &self.atlas);
                 }
+            }
+            if let Some(kabar) = self.dunia.kabar_kandang() {
+                let p = self.kamera.ke_layar(iso(vec2(4.25, 17.85)) - vec2(0.0, 26.0));
+                self.ui.kabar(p, kabar, "dedak", self.kamera.zoom(), &self.atlas);
             }
         }
         if let Some(Aksi::Bicara(n)) = aksi {
@@ -1495,6 +1572,7 @@ pub mod uji {
         static LOMBA: Cell<f32> = const { Cell::new(0.0) };
         static HUJAN: Cell<bool> = const { Cell::new(false) };
         static MENIT: Cell<Option<f32>> = const { Cell::new(None) };
+        static TETAS: Cell<bool> = const { Cell::new(false) };
         static PETAK_KE: Cell<Option<(usize, i32, f32)>> = const { Cell::new(None) };
         static RUMAH_KE: Cell<Option<usize>> = const { Cell::new(None) };
         static RUPA_KE: Cell<Option<u32>> = const { Cell::new(None) };
@@ -1547,11 +1625,14 @@ pub mod uji {
         if HUJAN.take() {
             p.dunia.hujan = (p.dunia.menit + 1.0, p.dunia.menit + 400.0);
         }
+        if TETAS.take() {
+            p.dunia.pakan = p.dunia.pakan.min(0.1);
+        }
         if let Some(m) = MENIT.take() {
             p.dunia.menit = m;
         }
         let beri = BERI.take();
-        for b in crate::barang::SEMUA.into_iter().filter(|b| beri > 0 && !b.bibit()) {
+        for b in crate::barang::SEMUA.into_iter().filter(|b| beri > 0 && !b.bekal()) {
             p.dunia.tambah(b, beri);
         }
         if let Some(n) = LANGKAH_KE.take() {
@@ -1676,6 +1757,11 @@ pub mod uji {
     #[no_mangle]
     pub extern "C" fn uji_gigit(n: u32) {
         GIGIT.set(Some(n as usize));
+    }
+    /// Ternak yang sudah makan langsung bertelur.
+    #[no_mangle]
+    pub extern "C" fn uji_tetas() {
+        TETAS.set(true);
     }
     #[no_mangle]
     pub extern "C" fn uji_menit(m: f32) {

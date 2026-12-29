@@ -18,6 +18,7 @@ mod rupa;
 mod setelan;
 mod suara;
 mod tampilan;
+mod ternak;
 mod warga;
 mod web;
 

@@ -172,10 +172,10 @@ function tempayan() {
   k.mentah(`<ellipse cx="0" cy="-27" rx="9" ry="3.6" fill="${warna.sungai}" stroke="${warna.ulin}" stroke-width="1.6"/><path d="M-13,-15q13,5 26,0" fill="none" stroke="${warna.kunyit}" stroke-width="2"/>`);
   return k;
 }
-function pagar(sumbu, m) { // pagar bambu m petak
+function pagar(sumbu, m, tinggi = 1) { // pagar bambu m petak
   const k = new Kanvas(), c = '#B59A5C', q = (u, z) => (sumbu === 'x' ? [u, 0, z] : [0, u, z]);
-  for (const z of [0.2, 0.42]) { k.garis([q(0, z), q(m, z)], warna.ulin, 4); k.garis([q(0, z), q(m, z)], c, 2); }
-  for (let i = 0; i <= m * 3; i++) { const u = i / 3, t = 0.55 + ((i * 5) % 3) * 0.04; k.garis([q(u, 0), q(u, t)], warna.ulin, 4.6); k.garis([q(u, 0), q(u, t)], terang(c, 0.2), 2.5); }
+  for (const z of [0.2 * tinggi, 0.42 * tinggi]) { k.garis([q(0, z), q(m, z)], warna.ulin, 4); k.garis([q(0, z), q(m, z)], c, 2); }
+  for (let i = 0; i <= m * 3; i++) { const u = i / 3, t = (0.55 + ((i * 5) % 3) * 0.04) * tinggi; k.garis([q(u, 0), q(u, t)], warna.ulin, 4.6); k.garis([q(u, 0), q(u, t)], terang(c, 0.2), 2.5); }
   return k;
 }
 function paraPara() { // jemuran ikan asin
@@ -201,6 +201,6 @@ const sprite = {
   rumbia1: () => rumbia(2), rumbia2: () => rumbia(7), jukung: () => jukung(false), jukungDagang: () => jukung(true), jukungAyah: () => jukung(false, 'bocor'), jukungBaru: () => jukung(false, 'baru'), jemuran, tempayan,
   // Arah 0, 1, dan 7 dicerminkan game dari 4, 3, dan 5
   ...Object.fromEntries([2, 3, 4, 5, 6].flatMap((i) => [[`jukungBawah${i}`, () => jukungDayung(i, false)], [`jukungAtas${i}`, () => jukungDayung(i, true)]])),
-  pagarX: () => pagar('x', 3), pagarY: () => pagar('y', 3), paraPara, papanNama,
+  pagarX: () => pagar('x', 3), pagarY: () => pagar('y', 3), kandangDepan: () => pagar('x', 3, 0.66), kandangSamping: () => pagar('y', 1.5, 0.66), paraPara, papanNama,
 };
 module.exports = { sprite };

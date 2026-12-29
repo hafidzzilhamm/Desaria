@@ -4,6 +4,7 @@
 use crate::dunia::{Petak, JUMLAH_PETAK};
 use crate::gambar::{pecah, tekstur, Atlas, Potongan};
 use crate::pemain::Pemain;
+use crate::ternak::Kawanan;
 use macroquad::prelude::*;
 
 const SEL: f32 = 4.0; // satu petak = 4x4 sel tabrakan
@@ -93,6 +94,7 @@ pub struct Kampung {
     lampu: Vec<(Vec2, f32)>,
     pub letak_petak: Vec<Vec2>,
     pub jukung_didayung: bool, // tidak ada di tambatannya
+    pub kawanan: Kawanan,
 }
 
 impl Kampung {
@@ -156,6 +158,7 @@ impl Kampung {
             lampu: lampu.collect(),
             letak_petak,
             jukung_didayung: false,
+            kawanan: Kawanan::default(),
         }
     }
 
@@ -175,6 +178,18 @@ impl Kampung {
                 "rumahAyah" => ["rumahAyah", "rumahAyah1", "rumahAyah2", "rumahAyah3"][rumah],
                 "jukungAyah" if jukung_baik => "jukungBaru",
                 "jukungAyah" => "jukungAyah",
+                _ => continue,
+            };
+            b.gambar = Some(atlas.cari(kini));
+        }
+    }
+
+    /// Menyamakan sarang dan palungan dengan isinya.
+    pub fn atur_kandang(&mut self, ada_telur: bool, ada_pakan: bool, atlas: &Atlas) {
+        for b in &mut self.benda {
+            let kini = match b.nama {
+                "sarang0" => ["sarang0", "sarang1"][ada_telur as usize],
+                "palungan0" => ["palungan0", "palungan1"][ada_pakan as usize],
                 _ => continue,
             };
             b.gambar = Some(atlas.cari(kini));
@@ -359,6 +374,9 @@ impl Kampung {
                     p.gambar_di_kampung(lembar, atlas, kamera.ke_layar(iso(p.posisi)), z);
                 }
             }
+            if b.nama == "kandangDepan" {
+                self.kawanan.gambar(kamera, atlas); // di belakang pagar depannya
+            }
             let menutupi = aku.is_some_and(|p| {
                 let dada = kamera.ke_layar(iso(p.posisi)) - vec2(0.0, 30.0 * z);
                 !b.mengapung
@@ -462,6 +480,7 @@ mod tes {
             ("rumah Haji Darman", 21.0, 8.6),
             ("rumah kuning", 8.0, 7.8),
             ("kebun", 3.4, 15.0),
+            ("depan kandang", 4.1, 19.6),
         ] {
             assert!(sudah.contains(&((x * SEL) as i32, (y * SEL) as i32)), "{nama} tidak terjangkau");
         }

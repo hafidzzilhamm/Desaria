@@ -12,6 +12,7 @@ use crate::mancing::{Nilai, Tarikan, WAKTU_GIGIT};
 use crate::pemain::Pemain;
 use crate::peta::iso;
 use crate::rupa::{Rupa, WARNA_KAIN};
+use crate::ternak::TERNAK;
 use crate::setelan::{Setelan, PENUH};
 use macroquad::prelude::*;
 
@@ -261,9 +262,16 @@ pub fn tata_warung(beli: bool, jual: usize) -> TataWarung {
     let (l, t) = (screen_width(), screen_height());
     let datar = l > t;
     // Panel selalu cukup untuk isi terbanyak supaya letaknya tidak berubah-ubah selama menjual
-    let (kolom, baris) = if datar { (8, 2) } else { (3, if beli { 3 } else { 5 }) };
     let jumlah = if beli { DAGANGAN.len() } else { jual };
-    let penuh = vec2(kolom as f32 * 106.0 + 26.0, baris as f32 * 98.0 + 122.0);
+    let (kolom, baris) = match (datar, beli) {
+        (true, _) => (8, 2),
+        (false, true) => (3, 3),
+        (false, false) => (if jual > 15 { 4 } else { 3 }, 5),
+    };
+    let baris = jumlah.div_ceil(kolom).max(baris);
+    // Di layar tegak khasiat makanannya butuh tempat sendiri di bawah barang
+    let khasiat = if beli && !datar { 40.0 } else { 0.0 };
+    let penuh = vec2(kolom as f32 * 106.0 + 26.0, baris as f32 * 98.0 + 122.0 + khasiat);
     let s = 1.2f32.min((l - 24.0) / penuh.x).min((t - 24.0) / penuh.y);
     let panel = Rect::new((l - penuh.x * s) / 2.0, (t - penuh.y * s) / 2.0, penuh.x * s, penuh.y * s);
     let di = |x: f32, y: f32, l: f32, t: f32| Rect::new(panel.x + x * s, panel.y + y * s, l * s, t * s);
@@ -279,7 +287,7 @@ pub fn tata_warung(beli: bool, jual: usize) -> TataWarung {
 
 /// Barang di bakul yang laku dijual. Bibit tidak ikut supaya tidak terjual tak sengaja.
 pub fn bisa_dijual(d: &Dunia) -> Vec<Barang> {
-    SEMUA.into_iter().filter(|&b| d.punya(b) > 0 && !b.bibit()).collect()
+    SEMUA.into_iter().filter(|&b| d.punya(b) > 0 && !b.bekal()).collect()
 }
 
 pub fn rupiah(n: u32) -> String {
@@ -346,6 +354,11 @@ impl Tampilan {
             ..Default::default()
         };
         draw_text_ex(teks, x - self.lebar(teks, ukuran) * rata, y + ukuran * 0.3, param);
+    }
+
+    /// Ukuran huruf yang dikecilkan kalau tulisannya lebih panjang dari `muat`.
+    fn pas(&self, teks: &str, ukuran: f32, muat: f32) -> f32 {
+        ukuran.min(ukuran * muat / self.lebar(teks, ukuran))
     }
 
     fn papan(&self, k: Rect, a: f32) {
@@ -593,15 +606,17 @@ impl Tampilan {
         if beli {
             for (c, b) in k.sel.iter().zip(&DAGANGAN) {
                 let (gambar, nama, jumlah) = match b.isi {
-                    Isi::Bibit(b) => (b.gambar(), b.nama(), Some(d.punya(b))),
+                    Isi::Bahan(b) => (b.gambar(), b.nama(), Some(d.punya(b))),
                     Isi::Makanan { nama, gambar, .. } => (gambar, alih(nama), None),
+                    Isi::Ternak(n) => (TERNAK[n].gambar, alih(TERNAK[n].nama), Some(d.ternak[n])),
                 };
                 kotak(*c, gambar, nama, b.harga, jumlah, d.uang < b.harga);
             }
             let mut y = bawah - 66.0 * s;
             for b in &DAGANGAN {
                 if let Isi::Makanan { nama, energi, efek, .. } = b.isi {
-                    self.tulis(&rangkai("{1}: energi +{2}, {3} semenit", &[&alih(nama), &energi, &alih(efek)]), k.panel.x + 18.0 * s, y, 12.0 * s, 0.0, ULIN);
+                    let teks = rangkai("{1}: energi +{2}, {3} semenit", &[&alih(nama), &energi, &alih(efek)]);
+                    self.tulis(&teks, k.panel.x + 18.0 * s, y, self.pas(&teks, 12.0 * s, k.panel.w - 36.0 * s), 0.0, ULIN);
                     y += 20.0 * s;
                 }
             }
@@ -951,7 +966,7 @@ impl Tampilan {
         let (lebar, tinggi) = ((l - 28.0).min(370.0 * s), (84.0 + isi.len() as f32 * 22.0) * s);
         let k = Rect::new((l - lebar) / 2.0, t - 30.0 * s - tinggi, lebar, tinggi);
         self.papan(k, a);
-        let besar = (28.0 * s).min(28.0 * s * (lebar - 32.0 * s) / self.lebar(&judul, 28.0 * s));
+        let besar = self.pas(&judul, 28.0 * s, lebar - 32.0 * s);
         self.tulis(&judul, l / 2.0, k.y + 32.0 * s, besar, 0.5, alfa(ULIN, a));
         for (i, (kiri, kanan)) in isi.iter().enumerate() {
             let y = k.y + (64.0 + i as f32 * 22.0) * s;
@@ -1017,16 +1032,17 @@ impl Tampilan {
         let k = tombol_aksi();
         self.papan(k, 1.0);
         atlas.gambar(ikon, vec2(k.x + k.h * 0.55, k.y + k.h * 0.47), k.h / 52.0, WHITE);
-        self.tulis(teks, k.x + k.h * 1.02, k.y + k.h * 0.46, 18.0 * skala(), 0.0, ULIN);
+        let ukuran = self.pas(teks, 18.0 * skala(), k.w - k.h * 1.02 - 12.0);
+        self.tulis(teks, k.x + k.h * 1.02, k.y + k.h * 0.46, ukuran, 0.0, ULIN);
         self.tuts("E", k, sentuh);
     }
 
-    /// Di kaki tanaman: sisa detiknya, atau gambar pekerjaan yang harus dilakukan.
-    /// `p` di layar, `z` perbesaran kamera.
-    pub fn kabar_tanaman(&self, p: Vec2, kabar: Kabar, z: f32, atlas: &Atlas) {
+    /// Di kaki tanaman dan di kandang: sisa detiknya, atau gambar pekerjaan yang harus dilakukan.
+    /// `perlu` gambar untuk yang kering atau lapar, `p` di layar, `z` perbesaran kamera.
+    pub fn kabar(&self, p: Vec2, kabar: Kabar, perlu: &str, z: f32, atlas: &Atlas) {
         let naik = vec2(0.0, (get_time() as f32 * 3.0).sin() * 1.5 * z);
         let Kabar::Tumbuh(detik) = kabar else {
-            let ikon = if kabar == Kabar::Siap { "bakul" } else { "gembor" };
+            let ikon = if kabar == Kabar::Siap { "bakul" } else { perlu };
             return atlas.gambar(ikon, p - naik, 0.5 * z, WHITE);
         };
         let huruf = (11.5 * z).max(11.0);

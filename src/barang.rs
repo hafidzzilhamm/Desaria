@@ -21,13 +21,16 @@ pub enum Barang {
     Botol,
     Sampah,
     Tapah,
+    TelurAyam,
+    TelurItik,
+    Dedak,
 }
 use crate::bahasa::{self, alih, rangkai};
 use Barang::*;
 
-pub const SEMUA: [Barang; 18] = [
+pub const SEMUA: [Barang; 21] = [
     Seluang, Sapat, Papuyu, Haruan, Baung, Patin, Sandal, Cabai, Terong, Jagung, BibitCabai,
-    BibitTerong, BibitJagung, Kain, Plastik, Botol, Sampah, Tapah,
+    BibitTerong, BibitJagung, Kain, Plastik, Botol, Sampah, Tapah, TelurAyam, TelurItik, Dedak,
 ];
 
 impl Barang {
@@ -51,6 +54,9 @@ impl Barang {
             Botol => "Botol bekas",
             Sampah => "Sampah",
             Tapah => "Tapah",
+            TelurAyam => "Telur ayam",
+            TelurItik => "Telur itik",
+            Dedak => "Dedak",
         })
     }
 
@@ -75,6 +81,9 @@ impl Barang {
             Botol => 1_000,
             Sampah => 200,
             Tapah => 60_000,
+            TelurAyam => 2_500,
+            TelurItik => 3_500,
+            Dedak => 1_000,
         }
     }
 
@@ -88,8 +97,9 @@ impl Barang {
         matches!(self, Sandal | Kain | Plastik | Botol | Sampah)
     }
 
-    pub fn bibit(self) -> bool {
-        matches!(self, BibitCabai | BibitTerong | BibitJagung)
+    /// Bekal bertani, tidak ikut dijual supaya tidak terjual tak sengaja.
+    pub fn bekal(self) -> bool {
+        matches!(self, BibitCabai | BibitTerong | BibitJagung | Dedak)
     }
 
     /// Nama gambarnya di atlas.
@@ -113,6 +123,9 @@ impl Barang {
             Botol => "botol",
             Sampah => "sampah",
             Tapah => "tapah",
+            TelurAyam => "telurAyam",
+            TelurItik => "telurItik",
+            Dedak => "dedak",
         }
     }
 }

@@ -7,6 +7,7 @@ use crate::barang::{
     SEMUA,
 };
 use crate::cerita::{Hadiah, Hal, Isi as Butuh, Pesanan, Tugas, BAB, BAB_PESANAN, LANGKAH, PERMINTAAN, PESANAN, UTANG};
+use crate::ternak::MUAT;
 use crate::warga::{self, DARMAN};
 use macroquad::math::{vec2, Vec2};
 use macroquad::rand;
@@ -96,7 +97,8 @@ pub enum Khasiat {
 }
 
 pub enum Isi {
-    Bibit(Barang),
+    Bahan(Barang), // masuk bakul
+    Ternak(usize), // langsung masuk kandang
     Makanan { nama: &'static str, gambar: &'static str, energi: f32, khasiat: Khasiat, efek: &'static str },
 }
 
@@ -106,12 +108,15 @@ pub struct Dagangan {
 }
 
 /// Yang dijual Acil Imah. Makanan langsung dimakan di tempat.
-pub static DAGANGAN: [Dagangan; 5] = [
-    Dagangan { isi: Isi::Bibit(BibitCabai), harga: 3_000 },
-    Dagangan { isi: Isi::Bibit(BibitTerong), harga: 4_000 },
-    Dagangan { isi: Isi::Bibit(BibitJagung), harga: 5_000 },
+pub static DAGANGAN: [Dagangan; 8] = [
+    Dagangan { isi: Isi::Bahan(BibitCabai), harga: 3_000 },
+    Dagangan { isi: Isi::Bahan(BibitTerong), harga: 4_000 },
+    Dagangan { isi: Isi::Bahan(BibitJagung), harga: 5_000 },
     Dagangan { isi: Isi::Makanan { nama: "Pisang goreng", gambar: "pisangGoreng", energi: 25.0, khasiat: Khasiat::CepatGigit, efek: "ikan cepat menggigit" }, harga: 7_000 },
     Dagangan { isi: Isi::Makanan { nama: "Es teh", gambar: "esTeh", energi: 10.0, khasiat: Khasiat::CepatJalan, efek: "jalan lebih cepat" }, harga: 3_000 },
+    Dagangan { isi: Isi::Bahan(Dedak), harga: 2_000 },
+    Dagangan { isi: Isi::Ternak(0), harga: 25_000 },
+    Dagangan { isi: Isi::Ternak(1), harga: 35_000 },
 ];
 
 pub struct Perbaikan {
@@ -170,6 +175,12 @@ pub struct Dunia {
     pub pesanan_diantar: u32,
     #[nserde(default)]
     lubuk_dipancing: [u32; 2], // berapa kali hari ini
+    #[nserde(default)]
+    pub ternak: [u32; 2], // jumlah tiap TERNAK di kandang
+    #[nserde(default)]
+    pub pakan: f32, // sisa detik sampai bertelur, 0 kalau belum diberi makan
+    #[nserde(default)]
+    pub telur: [u32; 2], // yang belum diambil dari sarang
 }
 
 impl Dunia {
@@ -195,6 +206,9 @@ impl Dunia {
             hari_antar: 0,
             pesanan_diantar: 0,
             lubuk_dipancing: [0; 2],
+            ternak: [0; 2],
+            pakan: 0.0,
+            telur: [0; 2],
         }
         .rapikan();
         d.tambah(BibitCabai, 6);
@@ -220,6 +234,7 @@ impl Dunia {
         self.langkah = self.langkah.min(LANGKAH.len());
         self.rumah = self.rumah.min(PERBAIKAN.len());
         self.bibit %= TANAMAN.len();
+        self.ternak = self.ternak.map(|n| n.min(MUAT));
         for p in &mut self.petak {
             p.isi = p.isi.filter(|i| i.0 < TANAMAN.len() && i.1.is_finite());
         }
@@ -333,7 +348,9 @@ impl Dunia {
             return Err("Uangmu belum cukup");
         }
         match d.isi {
-            Isi::Bibit(b) => self.tambah(b, 1),
+            Isi::Bahan(b) => self.tambah(b, 1),
+            Isi::Ternak(n) if self.ternak[n] >= MUAT => return Err("Kandangnya sudah penuh"),
+            Isi::Ternak(n) => self.ternak[n] += 1,
             Isi::Makanan { energi, khasiat, .. } => {
                 if self.energi >= self.energi_penuh() && self.khasiat(khasiat) > 0.5 {
                     return Err("Masih kenyang");
@@ -409,6 +426,7 @@ impl Dunia {
             self.petak.iter_mut().filter(|p| p.isi.is_some()).for_each(|p| p.basah = true);
         }
         self.tumbuhkan(DETIK_SEHARI);
+        self.maju_kandang(DETIK_SEHARI);
         if self.rumah >= 3 {
             TANAMAN.iter().for_each(|t| self.tambah(t.bibit, 1));
         }
@@ -422,7 +440,8 @@ impl Dunia {
             1 | 2 => ada_tanaman.then_some("Talang di atap menyiram kebunmu semalaman"),
             _ => Some("Tetangga menaruh tiga bibit di teras"),
         };
-        rumah.map(|r| alih(r).to_string()).into_iter().chain(self.pesanan().map(|p| self.teks_pesanan(p))).collect()
+        let telur = (self.telur.iter().sum::<u32>() > 0).then_some("Ada telur di kandang");
+        rumah.into_iter().chain(telur).map(|r| alih(r).to_string()).chain(self.pesanan().map(|p| self.teks_pesanan(p))).collect()
     }
 
     /// Memilih bibit berikutnya yang masih ada.
@@ -499,7 +518,7 @@ impl Dunia {
     fn lengkap(&self, butuh: &[(Barang, u32)]) -> bool {
         butuh.iter().all(|&(b, n)| self.punya(b) >= n)
     }
-    fn serahkan(&mut self, butuh: &[(Barang, u32)]) {
+    pub fn serahkan(&mut self, butuh: &[(Barang, u32)]) {
         for &(b, n) in butuh {
             self.bakul[b as usize] -= n;
             // Yang diberikan yang paling ringan, supaya yang besar tetap bisa dijual
@@ -866,7 +885,7 @@ mod tes {
     #[test]
     fn semua_tanaman_menguntungkan() {
         for t in &TANAMAN {
-            let modal = DAGANGAN.iter().find(|d| matches!(d.isi, Isi::Bibit(b) if b == t.bibit)).unwrap().harga;
+            let modal = DAGANGAN.iter().find(|d| matches!(d.isi, Isi::Bahan(b) if b == t.bibit)).unwrap().harga;
             assert!(t.hasil.harga() * HASIL_PANEN > modal && t.bibit.harga() < modal);
         }
     }
