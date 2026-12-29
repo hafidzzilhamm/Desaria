@@ -11,6 +11,9 @@ pub const GALUH: usize = 2;
 pub const DARMAN: usize = 3;
 pub const JUMLAH: usize = 4;
 pub const JAM_WARUNG_TUTUP: f32 = 21.0;
+/// Nama dan jam masuk rumah tiap warga. Kai Usup tidak pernah pulang.
+pub const NAMA: [&str; JUMLAH] = ["Acil Imah", "Kai Usup", "Galuh", "Haji Darman"];
+pub const PULANG: [f32; JUMLAH] = [JAM_WARUNG_TUTUP, 99.0, 21.0, 21.0];
 
 pub struct Warga {
     pub nama: &'static str,
@@ -50,15 +53,14 @@ impl Warga {
 }
 
 pub fn semua() -> Vec<Warga> {
-    let warga = |nama, (x, y): (f32, f32), pulang, lapisan: Lapisan, obrolan| {
-        Warga { nama, sosok: Pemain::baru(vec2(x, y), lapisan), pulang, obrolan }
+    let warga = |n: usize, (x, y): (f32, f32), lapisan: Lapisan, obrolan| {
+        Warga { nama: NAMA[n], sosok: Pemain::baru(vec2(x, y), lapisan), pulang: PULANG[n], obrolan }
     };
     let c = Color::from_hex;
     vec![
         warga(
-            "Acil Imah",
+            IMAH,
             (19.6, 17.25),
-            JAM_WARUNG_TUTUP,
             [(1, WHITE), (8, c(0xCF6A42)), (16, c(0xEDB24A))],
             const {
                 &[
@@ -74,9 +76,8 @@ pub fn semua() -> Vec<Warga> {
             },
         ),
         warga(
-            "Kai Usup",
+            USUP,
             (25.1, 23.65),
-            99.0,
             [(2, WHITE), (4, c(0x93AD58)), (17, c(0x5A4A44))],
             const {
                 &[
@@ -90,9 +91,8 @@ pub fn semua() -> Vec<Warga> {
             },
         ),
         warga(
-            "Galuh",
+            GALUH,
             (15.95, 20.9),
-            21.0,
             [(1, WHITE), (6, c(0x5E9A92)), (14, c(0x453634))],
             const {
                 &[
@@ -106,9 +106,8 @@ pub fn semua() -> Vec<Warga> {
             },
         ),
         warga(
-            "Haji Darman",
+            DARMAN,
             (22.3, 8.6),
-            21.0,
             [(3, WHITE), (7, c(0xF7EEDB)), (17, c(0xF7EEDB))],
             const {
                 &[

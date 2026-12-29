@@ -647,6 +647,9 @@ impl Permainan {
             let w = &self.warga[n];
             w.ada(self.dunia.menit).then(|| iso(w.sosok.posisi) - vec2(0.0, 72.0))
         };
+        if self.dunia.sudah_pulang().is_some() {
+            return Some(iso(DEPAN_RUMAH) - vec2(0.0, 40.0));
+        }
         match self.dunia.tugas()? {
             Tugas::Bicara(n) => orang(n),
             Tugas::BicaraMalam(n) | Tugas::Antar(_, n) | Tugas::Bayar(_, n) => {
@@ -730,7 +733,12 @@ impl Permainan {
     /// Memajukan jam dan cuaca. True kalau sudah tengah malam.
     fn jam_maju(&mut self, dt: f32) -> bool {
         let cerah = self.dunia.lebat_hujan() == 0.0;
+        let ingatkan = (JAM_WARUNG_TUTUP - 1.0) * 60.0;
+        let belum = self.dunia.menit < ingatkan;
         let larut = self.dunia.maju(dt);
+        if belum && self.dunia.menit >= ingatkan {
+            self.pesan = Some(("Sejam lagi warung tutup".to_string(), 0.0));
+        }
         if self.dunia.tersiram_hujan() {
             self.kampung.atur_kebun(&self.dunia.petak, &self.atlas);
         }
@@ -845,7 +853,7 @@ impl Permainan {
             }
             Aksi::Belanja => {
                 if self.dunia.menit >= JAM_WARUNG_TUTUP * 60.0 {
-                    self.pesan = Some(("Warung sudah tutup, buka lagi besok pagi".to_string(), 0.0));
+                    self.pesan = Some(("Warung tutup jam 21.00. Tidur dulu di rumah".to_string(), 0.0));
                     return;
                 }
                 self.kontrol.lepas_stik();
@@ -1065,7 +1073,10 @@ impl Permainan {
                 }
                 self.ui.tombol_bareng(&self.bareng, self.pilih_sapa, &self.atlas, sentuh);
                 if let Some(aksi) = aksi {
-                    let (teks, ikon) = aksi.label();
+                    let (teks, ikon) = match aksi {
+                        Aksi::Rumah if self.dunia.malam() => ("Tidur", "bantal"),
+                        _ => aksi.label(),
+                    };
                     self.ui.aksi(teks, ikon, &self.atlas, sentuh);
                     if let Aksi::Kebun(_, Kerja::Tanam) = aksi {
                         self.ui.pilihan_bibit(&self.dunia, &self.atlas, sentuh);

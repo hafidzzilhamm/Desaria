@@ -859,7 +859,7 @@ impl Tampilan {
         let (x, y) = match (l > screen_height(), main) {
             (true, true) => ((TEPI + 222.0 * s + tombol_bakul().x) / 2.0, 124.0 * s),
             (true, false) => (l / 2.0, 40.0 * s),
-            _ => (l / 2.0, 232.0 * s),
+            _ => (l / 2.0, 243.0 * s),
         };
         self.papan_teks(teks, x, y - 14.0 * (1.0 - lenting(umur / 0.25)), 16.0, a);
     }

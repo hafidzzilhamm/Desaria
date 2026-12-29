@@ -516,11 +516,24 @@ impl Dunia {
         butuh.iter().map(satu).collect::<Vec<_>>().join(", ")
     }
 
+    /// Warga yang harus ditemui sekarang tapi sudah masuk rumah, jadi pemain perlu tidur dulu.
+    pub fn sudah_pulang(&self) -> Option<usize> {
+        match self.tugas()? {
+            Tugas::Bicara(n) | Tugas::BicaraMalam(n) | Tugas::Antar(_, n) | Tugas::Bayar(_, n) if self.siap() => {
+                (self.menit >= warga::PULANG[n] * 60.0).then_some(n)
+            }
+            _ => None,
+        }
+    }
+
     /// Tujuan sekarang beserta kemajuannya.
     pub fn teks_tujuan(&self) -> String {
         let Some(l) = LANGKAH.get(self.langkah) else {
             return "Pasar terapung buka jam 06.00 sampai 09.00. Naik dari ujung titian".to_string();
         };
+        if let Some(n) = self.sudah_pulang() {
+            return format!("{} sudah pulang. Tidur dulu di rumah Abah, temui lagi besok", warga::NAMA[n]);
+        }
         let maju = match l.tugas {
             Tugas::Hitung(_, n) if n > 1 => format!(" ({}/{n})", self.hitung.min(n)),
             Tugas::Antar(butuh, _) => format!(" ({})", self.kemajuan(butuh)),
@@ -737,6 +750,19 @@ mod tes {
             assert_eq!(d.energi_penuh(), p.energi);
         }
         assert!(d.perbaiki().is_err() && d.uang == 0);
+    }
+
+    #[test]
+    fn disuruh_tidur_kalau_yang_dituju_sudah_pulang() {
+        let mut d = Dunia::baru();
+        d.langkah = LANGKAH.iter().position(|l| matches!(l.tugas, Tugas::Antar(..))).unwrap();
+        d.menit = 22.0 * 60.0;
+        assert_eq!(d.sudah_pulang(), None, "cabainya belum ada, masih bisa dicari");
+        d.tambah(Cabai, 5);
+        assert_eq!(d.sudah_pulang(), Some(warga::IMAH));
+        assert!(d.teks_tujuan().starts_with("Acil Imah sudah pulang"));
+        d.tidur(false);
+        assert!(d.sudah_pulang().is_none() && d.siap());
     }
 
     #[test]
