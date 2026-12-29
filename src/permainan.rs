@@ -3,7 +3,7 @@
 use crate::bareng::{Bareng, SAPAAN};
 use crate::barang::{pilih_ikan, tulis_berat, Ikan};
 use crate::cerita::{self, Baris, Hadiah, Hal, Siapa, Tempat, Tugas, LANGKAH, PERMINTAAN};
-use crate::dunia::{Dunia, Kabar, Kerja, Minta, DAGANGAN, ENERGI_MANCING, HASIL_PANEN, TANAMAN};
+use crate::dunia::{Dunia, Kabar, Isi, Kerja, Khasiat, Minta, DAGANGAN, ENERGI_MANCING, HASIL_PANEN, TANAMAN};
 use crate::efek::Efek;
 use crate::gambar::{tekstur, Atlas};
 use crate::hujan;
@@ -489,7 +489,12 @@ impl Permainan {
             if *beli {
                 let hasil = self.dunia.beli(&DAGANGAN[n]);
                 if hasil.is_ok() { Bunyi::Koin } else { Bunyi::Meleset }.main();
-                self.pesan = Some((hasil.err().unwrap_or("Tarima kasih, Ding!").to_string(), 0.0));
+                let pesan = match (hasil, &DAGANGAN[n].isi) {
+                    (Err(e), _) => e.to_string(),
+                    (_, Isi::Makanan { nama, efek, .. }) => format!("{nama}: {efek} selama semenit"),
+                    _ => "Tarima kasih, Ding!".to_string(),
+                };
+                self.pesan = Some((pesan, 0.0));
             } else {
                 Bunyi::Koin.main();
                 let berat = self.dunia.berat(jual[n]).last().map_or(String::new(), |&g| format!(" {}", tulis_berat(g as f32)));
@@ -525,7 +530,7 @@ impl Permainan {
                     Bunyi::Palu.main();
                     self.efek.melayang("palu", iso(DEPAN_RUMAH) - vec2(0.0, 80.0));
                     self.layar = Layar::Main;
-                    format!("{} selesai dikerjakan", p.nama)
+                    format!("{} selesai: {}", p.nama, p.efek)
                 }
                 Err(e) => e.to_string(),
             };
@@ -806,8 +811,9 @@ impl Permainan {
         let arah = self.kontrol.arah();
         let (warga, menit, kampung) = (&self.warga, self.dunia.menit, &self.kampung);
         let kini = self.tokoh.posisi;
+        let cepat = if self.dunia.khasiat(Khasiat::CepatJalan) > 0.0 { 1.4 } else { 1.0 };
         let tapak = self.tokoh.tapak();
-        self.tokoh.gerak(arah, dt, |p| {
+        self.tokoh.gerak(arah, dt * cepat, |p| {
             // Boleh menjauh dari warga, supaya tidak pernah terjebak
             let terhalang = |w: &Warga| {
                 let jarak = w.sosok.posisi.distance(p);
@@ -882,7 +888,11 @@ impl Permainan {
                 self.kontrol.lepas_stik();
                 self.tokoh.menghadap(tujuan);
                 let ikan = pilih_ikan(self.dunia.malam(), rand::gen_range(0.0, 1.0));
-                self.layar = Layar::Mancing(Pancing::lempar(ikan, self.dunia.dapat(Hadiah::Joran), rand::rand() as u64), tujuan);
+                let mut pancing = Pancing::lempar(ikan, self.dunia.dapat(Hadiah::Joran), rand::rand() as u64);
+                if self.dunia.khasiat(Khasiat::CepatGigit) > 0.0 {
+                    pancing.tunggu = 0.4;
+                }
+                self.layar = Layar::Mancing(pancing, tujuan);
             }
             Aksi::Kebun(n, kerja) => {
                 let bibit = TANAMAN[self.dunia.bibit].bibit;
@@ -1150,10 +1160,10 @@ impl Permainan {
             Layar::Peta => self.ui.peta_besar(&self.tanda_peta()),
             Layar::Setelan { .. } => self.ui.setelan(self.setelan, self.layar_penuh, Some(&self.bareng), &self.atlas),
             Layar::Bicara { .. } => self.gambar_obrolan(true),
-            Layar::Tangkapan { ikan, panjang, catatan, umur } => self.ui.tangkapan(ikan, *panjang, catatan, *umur),
+            Layar::Tangkapan { ikan, panjang, catatan, umur } => self.ui.tangkapan(&self.dunia, ikan, *panjang, catatan, *umur),
             Layar::Tidur { umur, ketiduran } => {
                 let gelap = (umur / 0.6).min((3.0 - umur) / 0.7).clamp(0.0, 1.0);
-                let catatan = ketiduran.then_some("Kamu ketiduran di luar, badan kurang segar");
+                let catatan = if *ketiduran { Some("Kamu ketiduran di luar, badan kurang segar") } else { self.dunia.kabar_pagi() };
                 // Tulisan baru muncul setelah harinya berganti
                 self.ui.tidur(gelap.min(if *umur < 0.7 { 0.99 } else { 1.0 }), self.dunia.hari, catatan);
             }

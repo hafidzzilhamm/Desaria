@@ -50,6 +50,7 @@ pub enum Hasil {
 pub struct Pancing {
     pub ikan: &'static Ikan,
     pub tahap: Tahap,
+    pub tunggu: f32, // 1 = biasa, lebih kecil = lebih cepat digigit
     joran_kuning: bool,
     acak: RandGenerator,
 }
@@ -58,7 +59,7 @@ impl Pancing {
     pub fn lempar(ikan: &'static Ikan, joran_kuning: bool, benih: u64) -> Self {
         let acak = RandGenerator::new();
         acak.srand(benih);
-        Self { ikan, tahap: Tahap::Lempar(0.0), joran_kuning, acak }
+        Self { ikan, tahap: Tahap::Lempar(0.0), tunggu: 1.0, joran_kuning, acak }
     }
 
     /// `ketuk`: layar baru diketuk. Saat menarik, artinya bulatan yang sedang giliran kena ketuk.
@@ -67,7 +68,7 @@ impl Pancing {
             Tahap::Lempar(t) => {
                 *t += dt / 0.45;
                 if *t >= 1.0 {
-                    self.tahap = Tahap::Tunggu { sisa: self.acak.gen_range(1.4, 3.6), colek: 0.0 };
+                    self.tahap = Tahap::Tunggu { sisa: self.acak.gen_range(1.4, 3.6) * self.tunggu, colek: 0.0 };
                 }
             }
             Tahap::Tunggu { sisa, colek } => {

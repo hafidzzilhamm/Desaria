@@ -549,7 +549,13 @@ impl Tampilan {
                 };
                 kotak(*c, gambar, nama, b.harga, jumlah, d.uang < b.harga);
             }
-            self.tulis("Makanan menambah energi", k.panel.right() - 16.0 * s, bawah, 12.0 * s, 1.0, ULIN);
+            let mut y = bawah - 66.0 * s;
+            for b in &DAGANGAN {
+                if let Isi::Makanan { nama, energi, efek, .. } = b.isi {
+                    self.tulis(&format!("{nama}: energi +{energi}, {efek} semenit"), k.panel.x + 18.0 * s, y, 12.0 * s, 0.0, ULIN);
+                    y += 20.0 * s;
+                }
+            }
         } else if jual.is_empty() {
             let c = k.panel.center();
             self.tulis("Bakulmu belum ada isinya.", c.x, c.y - 12.0 * s, 16.0 * s, 0.5, ULIN);
@@ -712,11 +718,11 @@ impl Tampilan {
         self.tulis("Rumah Abah", k.x + 18.0 * s, tutup.center().y, 20.0 * s, 0.0, ULIN);
         self.tombol(tutup, "X", 17.0 * s, false);
         let (judul, ket) = match PERBAIKAN.get(d.rumah) {
-            Some(p) => (format!("Perbaiki: {}", p.nama), format!("{}, energi penuh jadi {}", rupiah(p.harga), p.energi)),
-            None => ("Rumah sudah selesai diperbaiki".to_string(), format!("Energi penuh {}", d.energi_penuh())),
+            Some(p) => (format!("Perbaiki: {}", p.nama), format!("{}, {}", rupiah(p.harga), p.efek)),
+            None => ("Rumah sudah selesai diperbaiki".to_string(), "Semua manfaatnya terasa tiap hari".to_string()),
         };
         let isi = [
-            ("bantal", "Tidur".to_string(), "Ganti hari dan mengisi energi".to_string()),
+            ("bantal", "Tidur".to_string(), format!("Ganti hari, energi penuh lagi jadi {}", d.energi_penuh())),
             ("baju", "Ganti baju".to_string(), "Rambut dan baju bisa diganti kapan saja".to_string()),
             ("palu", judul, ket),
         ];
@@ -803,7 +809,7 @@ impl Tampilan {
         }
     }
 
-    /// Hari, jam, dan energi di kiri atas; bakul di kanan atas.
+    /// Hari, jam, dan energi di kiri atas, khasiat makanan di bawah minimap; bakul di kanan atas.
     pub fn status(&self, d: &Dunia, atlas: &Atlas, sentuh: bool) {
         let s = skala();
         let k = Rect::new(TEPI, TEPI, 176.0 * s, 82.0 * s);
@@ -819,6 +825,20 @@ impl Tampilan {
 
         atlas.gambar("uang", vec2(k.x + 23.0 * s, k.y + 63.0 * s), 0.55 * s, WHITE);
         self.tulis(&rupiah(d.uang), k.x + 40.0 * s, k.y + 63.0 * s, 15.0 * s, 0.0, ULIN);
+
+        let (peta, l) = (minimap(), 44.0 * s);
+        let mut y = peta.bottom() + 12.0;
+        for b in &DAGANGAN {
+            let Isi::Makanan { gambar, khasiat, .. } = b.isi else { continue };
+            let sisa = d.khasiat(khasiat);
+            if sisa > 0.0 {
+                let kotak = Rect::new(peta.right() - l, y, l, 48.0 * s);
+                self.papan(kotak, 1.0);
+                atlas.gambar(gambar, vec2(kotak.center().x, kotak.y + 19.0 * s), 0.72 * s, WHITE);
+                self.batang(Rect::new(kotak.x + 7.0 * s, kotak.y + 37.0 * s, 30.0 * s, 6.0 * s), sisa, KUNYIT);
+                y += kotak.h + 10.0;
+            }
+        }
 
         let b = tombol_bakul();
         self.papan(b, 1.0);
@@ -875,7 +895,7 @@ impl Tampilan {
         let (l, s) = (screen_width(), skala());
         let (x, y) = match (l > screen_height(), main) {
             (true, true) => ((TEPI + 222.0 * s + tombol_bakul().x) / 2.0, 124.0 * s),
-            (true, false) => (l / 2.0, 40.0 * s),
+            (_, false) => (l / 2.0, 40.0 * s),
             _ => (l / 2.0, 243.0 * s),
         };
         self.papan_teks(teks, x, y - 14.0 * (1.0 - lenting(umur / 0.25)), 16.0, a);
@@ -1005,7 +1025,7 @@ impl Tampilan {
     }
 
     /// `catatan` ditulis di belakang panjangnya, boleh kosong.
-    pub fn tangkapan(&self, ikan: &Ikan, panjang: f32, catatan: &str, umur: f32) {
+    pub fn tangkapan(&self, d: &Dunia, ikan: &Ikan, panjang: f32, catatan: &str, umur: f32) {
         let (l, t, s) = (screen_width(), screen_height(), skala());
         draw_rectangle(0.0, 0.0, l, t, alfa(ULIN, 0.35 * (umur * 5.0).min(1.0)));
         let besar = lenting(umur / 0.28);
@@ -1025,7 +1045,7 @@ impl Tampilan {
         }
         let gram = ikan.berat(panjang);
         self.tulis(&tulis_berat(gram), l / 2.0, k.y + 154.0 * s, 24.0 * s, 0.5, BATA);
-        let harga = format!("Harga di warung {}", rupiah(ikan.harga(gram.round() as u32)));
+        let harga = format!("Harga di warung {}", rupiah(d.harga_ikan(ikan, gram.round() as u32)));
         self.tulis(&harga, l / 2.0, k.y + 184.0 * s, 15.0 * s, 0.5, ULIN);
         let koma = if catatan.is_empty() { "" } else { ", " };
         self.tulis(&format!("Panjang {panjang:.0} cm{koma}{catatan}"), l / 2.0, k.y + 208.0 * s, 13.0 * s, 0.5, ULIN);

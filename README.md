@@ -21,9 +21,9 @@ Game simulasi kehidupan kampung tepi sungai di Kalimantan Selatan. Kamu pulang s
 - Album ikan berisi rekor berat tiap jenis. Yang belum dapat hanya kelihatan bayangannya
 - Berkebun cabai, terong, dan jagung. Tumbuhnya 30 detik sampai 1 menit, sisa waktunya tertulis di tiap tanaman
 - Hujan turun sewaktu-waktu dan menyiram kebun
-- Warung untuk menjual hasil dan membeli bibit atau makanan
+- Warung untuk menjual hasil dan membeli bibit atau makanan. Pisang goreng membuat ikan cepat menggigit, es teh membuat jalan lebih cepat, masing-masing semenit
 - Pasar terapung yang buka tiap pagi setelah cerita tamat
-- Rumah Abah bisa diperbaiki tiga tahap. Tiap tahap menambah energi
+- Rumah Abah bisa diperbaiki tiga tahap. Atap baru menyiram kebun tiap malam, teras menaikkan harga ikan 20%, dan ukiran membuat tetangga memberi bibit tiap pagi
 - Minimap, dan peta besar dengan nama tempat, letak warga, dan tujuan cerita
 - Pengaturan: keras musik, efek, dan suara alam masing-masing, minimap, dan layar penuh
 - Pembuatan tokoh: nama, cowok atau cewek, rambut, baju, dan warnanya
